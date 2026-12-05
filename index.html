@@ -1,0 +1,1556 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<meta name="theme-color" content="#6d5efc" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="Трекер" />
+<link rel="manifest" href="./manifest.json" />
+<link rel="apple-touch-icon" href="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='192' height='192' viewBox='0 0 192 192'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='%236d5efc'/><stop offset='1' stop-color='%23ff6bcb'/></linearGradient></defs><rect width='192' height='192' rx='42' fill='url(%23g)'/><path d='M56 100l26 26 54-56' fill='none' stroke='white' stroke-width='16' stroke-linecap='round' stroke-linejoin='round'/></svg>" />
+<title>Сімейний Трекер</title>
+<style>
+  :root{
+    --bg:#0f1226;
+    --card:#181c3a;
+    --card2:#1f2447;
+    --text:#eef0ff;
+    --muted:#9aa0c7;
+    --accent:#6d5efc;
+    --accent2:#ff6bcb;
+    --good:#2ee6a6;
+    --mid:#ffcc4d;
+    --bad:#ff5d73;
+    --radius:20px;
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;padding:0;height:100%;}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    background:var(--bg);
+    color:var(--text);
+    overflow-x:hidden;
+    min-height:100dvh;
+    background-attachment:fixed;
+    transition:background .5s ease;
+  }
+  button{font-family:inherit; cursor:pointer; border:none; outline:none;}
+  input,textarea,select{font-family:inherit;}
+  .app{min-height:100dvh; display:flex; flex-direction:column;}
+  .hidden{display:none !important;}
+
+  /* ===== Splash / Loading ===== */
+  #splash{
+    position:fixed; inset:0; z-index:9999;
+    display:flex; align-items:center; justify-content:center; flex-direction:column; gap:18px;
+    background:linear-gradient(135deg,#6d5efc,#ff6bcb);
+    transition:opacity .4s ease;
+  }
+  #splash.fade{opacity:0; pointer-events:none;}
+  .logo-badge{
+    width:96px; height:96px; border-radius:28px;
+    background:rgba(255,255,255,.15);
+    display:flex; align-items:center; justify-content:center;
+    box-shadow:0 20px 60px rgba(0,0,0,.3);
+    backdrop-filter:blur(10px);
+  }
+  .logo-badge svg{width:56px; height:56px;}
+  #splash h1{margin:0; font-size:22px; font-weight:800; letter-spacing:.5px;}
+  #splash p{margin:0; opacity:.85; font-size:14px;}
+  .spinner{
+    width:34px; height:34px; border-radius:50%;
+    border:3px solid rgba(255,255,255,.25);
+    border-top-color:#fff;
+    animation:spin .8s linear infinite;
+  }
+  @keyframes spin{to{transform:rotate(360deg);}}
+
+  /* ===== Login ===== */
+  #loginScreen{
+    flex:1; display:flex; flex-direction:column; padding:calc(24px + var(--safe-top)) 20px calc(24px + var(--safe-bottom));
+    gap:18px;
+  }
+  .login-hero{text-align:center; padding:16px 0 6px;}
+  .login-hero .badge{
+    width:76px;height:76px;margin:0 auto 12px;border-radius:24px;
+    background:linear-gradient(135deg,var(--accent),var(--accent2));
+    display:flex;align-items:center;justify-content:center;
+    box-shadow:0 14px 40px rgba(109,94,252,.5);
+  }
+  .login-hero h1{margin:0 0 4px; font-size:26px; font-weight:800;}
+  .login-hero p{margin:0; color:var(--muted); font-size:14px;}
+
+  .profiles{display:flex; flex-direction:column; gap:12px; margin-top:6px;}
+  .profile-card{
+    display:flex; align-items:center; gap:14px;
+    background:var(--card);
+    padding:14px; border-radius:var(--radius);
+    border:1px solid rgba(255,255,255,.06);
+    transition:transform .15s ease, border-color .2s ease, background .2s ease;
+    text-align:left; width:100%; color:var(--text);
+  }
+  .profile-card:active{transform:scale(.98);}
+  .profile-card.selected{border-color:var(--accent); background:var(--card2); box-shadow:0 0 0 2px rgba(109,94,252,.35);}
+  .avatar{
+    width:56px;height:56px;border-radius:50%; flex-shrink:0;
+    background:linear-gradient(135deg,var(--accent),var(--accent2));
+    display:flex; align-items:center; justify-content:center;
+    font-weight:800; font-size:20px; overflow:hidden; color:#fff;
+    background-size:cover; background-position:center;
+  }
+  .avatar img{width:100%;height:100%;object-fit:cover;}
+  .profile-info{display:flex; flex-direction:column; gap:2px; overflow:hidden;}
+  .profile-name{font-weight:700; font-size:16px;}
+  .profile-meta{font-size:13px; color:var(--muted);}
+  .role-tag{
+    font-size:11px; font-weight:700; padding:2px 8px; border-radius:20px;
+    background:rgba(109,94,252,.2); color:#b9b2ff; align-self:flex-start; margin-top:2px;
+  }
+  .role-tag.admin{background:rgba(255,107,203,.18); color:#ffb3e2;}
+
+  .pin-panel{
+    margin-top:auto;
+    background:var(--card);
+    border-radius:var(--radius);
+    padding:20px;
+    border:1px solid rgba(255,255,255,.06);
+    animation:slideUp .3s ease;
+  }
+  @keyframes slideUp{from{opacity:0; transform:translateY(16px);} to{opacity:1; transform:translateY(0);}}
+  .pin-panel h2{margin:0 0 4px; font-size:18px; text-align:center;}
+  .pin-panel .sub{margin:0 0 16px; text-align:center; color:var(--muted); font-size:13px;}
+  .pin-dots{display:flex; justify-content:center; gap:14px; margin-bottom:18px;}
+  .pin-dot{
+    width:16px;height:16px;border-radius:50%;
+    background:rgba(255,255,255,.12);
+    transition:all .15s ease;
+  }
+  .pin-dot.filled{background:var(--accent); transform:scale(1.15);}
+  .pin-dot.error{background:var(--bad); animation:shake .4s;}
+  @keyframes shake{0%,100%{transform:translateX(0);}25%{transform:translateX(-6px);}75%{transform:translateX(6px);}}
+  .keypad{display:grid; grid-template-columns:repeat(3,1fr); gap:10px;}
+  .keypad button{
+    height:60px; border-radius:16px; font-size:24px; font-weight:700;
+    background:var(--card2); color:var(--text);
+    transition:background .15s, transform .1s;
+  }
+  .keypad button:active{transform:scale(.95); background:var(--accent);}
+  .keypad .fn{font-size:16px;}
+  .pin-error{color:var(--bad); text-align:center; font-size:13px; margin-top:10px; min-height:16px;}
+
+  /* ===== Main app ===== */
+  #mainApp{flex:1; display:flex; flex-direction:column; min-height:100dvh;}
+  .topbar{
+    display:flex; align-items:center; justify-content:space-between;
+    padding:calc(14px + var(--safe-top)) 18px 12px;
+    gap:10px;
+  }
+  .topbar .me{display:flex; align-items:center; gap:10px; min-width:0;}
+  .topbar .me .avatar{width:44px;height:44px;font-size:16px;}
+  .topbar .me-text{display:flex; flex-direction:column; min-width:0;}
+  .topbar .me-text .hi{font-size:12px; color:var(--muted);}
+  .topbar .me-text .nm{font-weight:700; font-size:15px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  .icon-btn{
+    width:44px;height:44px;border-radius:14px;
+    background:var(--card); color:var(--text);
+    display:flex; align-items:center; justify-content:center;
+    transition:background .2s, transform .1s;
+  }
+  .icon-btn:active{transform:scale(.94);}
+  .icon-btn svg{width:22px;height:22px;}
+
+  .content{
+    flex:1; padding:0 16px calc(96px + var(--safe-bottom));
+    overflow-y:auto;
+    -webkit-overflow-scrolling:touch;
+  }
+
+  .tabpage{animation:fadeIn .25s ease;}
+  @keyframes fadeIn{from{opacity:0;transform:translateY(8px);}to{opacity:1;transform:translateY(0);}}
+
+  .section-title{
+    font-size:13px; font-weight:700; text-transform:uppercase; letter-spacing:1px;
+    color:var(--muted); margin:20px 4px 10px;
+  }
+  .card{
+    background:var(--card); border-radius:var(--radius);
+    padding:16px; border:1px solid rgba(255,255,255,.06);
+    margin-bottom:12px;
+  }
+  .empty{
+    text-align:center; padding:30px 16px; color:var(--muted); font-size:14px;
+    background:var(--card); border-radius:var(--radius); border:1px dashed rgba(255,255,255,.1);
+  }
+
+  /* Task card */
+  .task{
+    background:var(--card); border-radius:var(--radius); padding:16px;
+    margin-bottom:12px; border:1px solid rgba(255,255,255,.06);
+    position:relative; overflow:hidden;
+    transition:transform .15s ease, border-color .2s;
+  }
+  .task.rework{border-color:var(--bad); box-shadow:0 0 0 1px rgba(255,93,115,.4);}
+  .task.rework::before{
+    content:"ПЕРЕРОБИТИ"; position:absolute; top:12px; right:12px;
+    background:var(--bad); color:#fff; font-size:10px; font-weight:800;
+    padding:4px 8px; border-radius:8px; letter-spacing:.5px;
+    animation:pulse 1.6s infinite;
+  }
+  @keyframes pulse{0%,100%{opacity:1;}50%{opacity:.5;}}
+  .task-top{display:flex; justify-content:space-between; gap:10px; align-items:flex-start;}
+  .task-title{font-weight:700; font-size:16px; margin:0 0 4px; padding-right:80px;}
+  .task-desc{font-size:13px; color:var(--muted); margin:0 0 12px; line-height:1.4;}
+  .task-points{
+    flex-shrink:0; background:linear-gradient(135deg,var(--accent),var(--accent2));
+    color:#fff; font-weight:800; font-size:14px; padding:6px 12px;
+    border-radius:12px; white-space:nowrap;
+  }
+  .task-actions{display:flex; gap:8px; flex-wrap:wrap;}
+  .btn{
+    padding:11px 16px; border-radius:14px; font-weight:700; font-size:14px;
+    background:var(--card2); color:var(--text);
+    transition:transform .1s, background .2s, opacity .2s;
+    display:inline-flex; align-items:center; gap:6px; justify-content:center;
+  }
+  .btn:active{transform:scale(.96);}
+  .btn.primary{background:linear-gradient(135deg,var(--accent),var(--accent2)); color:#fff;}
+  .btn.good{background:rgba(46,230,166,.18); color:var(--good);}
+  .btn.mid{background:rgba(255,204,77,.18); color:var(--mid);}
+  .btn.bad{background:rgba(255,93,115,.18); color:var(--bad);}
+  .btn.ghost{background:transparent; border:1px solid rgba(255,255,255,.12);}
+  .btn.small{padding:8px 12px; font-size:13px; border-radius:12px;}
+  .btn.block{width:100%;}
+  .btn:disabled{opacity:.4; pointer-events:none;}
+
+  .status-pill{
+    display:inline-flex; align-items:center; gap:6px; font-size:12px; font-weight:700;
+    padding:5px 10px; border-radius:20px; background:rgba(255,255,255,.07); color:var(--muted);
+    margin-bottom:8px;
+  }
+  .status-pill.pending{background:rgba(255,204,77,.15); color:var(--mid);}
+  .status-pill.wait{background:rgba(109,94,252,.18); color:#b9b2ff;}
+  .status-pill.done{background:rgba(46,230,166,.15); color:var(--good);}
+
+  /* Bottom nav */
+  .bottomnav{
+    position:fixed; left:0; right:0; bottom:0; z-index:50;
+    padding:8px 12px calc(8px + var(--safe-bottom));
+    background:rgba(15,18,38,.85);
+    backdrop-filter:blur(20px);
+    border-top:1px solid rgba(255,255,255,.06);
+    display:flex; gap:4px; justify-content:space-around;
+  }
+  .navbtn{
+    flex:1; background:none; color:var(--muted);
+    display:flex; flex-direction:column; align-items:center; gap:3px;
+    padding:8px 4px; border-radius:14px; font-size:11px; font-weight:600;
+    transition:color .2s, background .2s;
+  }
+  .navbtn svg{width:22px;height:22px;}
+  .navbtn.active{color:var(--accent);}
+  .navbtn.active svg{filter:drop-shadow(0 0 8px rgba(109,94,252,.6));}
+
+  /* Admin form */
+  .field{margin-bottom:12px;}
+  .field label{display:block; font-size:12px; font-weight:700; color:var(--muted); margin-bottom:6px; text-transform:uppercase; letter-spacing:.5px;}
+  .field input, .field textarea, .field select{
+    width:100%; padding:14px; border-radius:14px;
+    background:var(--card2); color:var(--text);
+    border:1px solid rgba(255,255,255,.08);
+    font-size:15px; transition:border-color .2s;
+  }
+  .field input:focus, .field textarea:focus, .field select:focus{border-color:var(--accent);}
+  .field textarea{resize:vertical; min-height:80px;}
+
+  /* Leaderboard */
+  .lb-cards{display:flex; flex-direction:column; gap:14px; margin-bottom:18px;}
+  .lb-card{
+    border-radius:var(--radius); padding:18px; position:relative; overflow:hidden;
+    background-size:cover; background-position:center;
+    box-shadow:0 14px 40px rgba(0,0,0,.3);
+  }
+  .lb-card::after{content:""; position:absolute; inset:0; background:linear-gradient(180deg,rgba(15,18,38,.2),rgba(15,18,38,.85)); z-index:0;}
+  .lb-card > *{position:relative; z-index:1;}
+  .lb-head{display:flex; align-items:center; gap:14px; margin-bottom:14px;}
+  .lb-head .avatar{width:60px;height:60px; font-size:22px; box-shadow:0 6px 20px rgba(0,0,0,.4);}
+  .lb-name{font-weight:800; font-size:18px;}
+  .lb-sub{font-size:13px; opacity:.85;}
+  .lb-crown{position:absolute; top:14px; right:14px; font-size:26px; filter:drop-shadow(0 2px 6px rgba(0,0,0,.5)); animation:bounce 2s infinite;}
+  @keyframes bounce{0%,100%{transform:translateY(0);}50%{transform:translateY(-4px);}}
+  .lb-points{font-size:32px; font-weight:900; margin:0 0 10px;}
+  .lb-points small{font-size:14px; font-weight:600; opacity:.7;}
+  .progress-track{height:10px; border-radius:6px; background:rgba(255,255,255,.15); overflow:hidden; margin-bottom:14px;}
+  .progress-fill{height:100%; border-radius:6px; background:linear-gradient(90deg,#fff,#dfe2ff); transition:width .6s cubic-bezier(.4,0,.2,1);}
+  .lb-stats{display:flex; gap:10px;}
+  .lb-stat{flex:1; background:rgba(255,255,255,.1); border-radius:12px; padding:10px; text-align:center;}
+  .lb-stat .v{font-weight:800; font-size:17px;}
+  .lb-stat .l{font-size:10px; opacity:.8; text-transform:uppercase; letter-spacing:.5px;}
+
+  /* Feed */
+  .feed-item{
+    display:flex; gap:12px; padding:12px; border-radius:16px;
+    background:var(--card); margin-bottom:8px; align-items:flex-start;
+    border-left:3px solid var(--accent);
+  }
+  .feed-item .fi-icon{font-size:20px; flex-shrink:0; width:26px; text-align:center;}
+  .feed-item .fi-text{font-size:13px; line-height:1.4; flex:1;}
+  .feed-item .fi-time{font-size:11px; color:var(--muted); margin-top:3px;}
+
+  /* Profile tab */
+  .profile-hero{
+    border-radius:var(--radius); padding:24px 18px; margin-bottom:16px;
+    background-size:cover; background-position:center;
+    position:relative; overflow:hidden;
+    text-align:center;
+  }
+  .profile-hero::after{content:""; position:absolute; inset:0; background:linear-gradient(180deg,rgba(15,18,38,.3),rgba(15,18,38,.8)); z-index:0;}
+  .profile-hero > *{position:relative; z-index:1;}
+  .profile-hero .avatar{width:88px;height:88px; font-size:32px; margin:0 auto 12px; box-shadow:0 10px 30px rgba(0,0,0,.4);}
+  .profile-hero h2{margin:0 0 4px; font-size:22px;}
+  .profile-hero p{margin:0; color:rgba(255,255,255,.8); font-size:14px;}
+
+  .gallery{display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin-top:8px;}
+  .bg-swatch{
+    aspect-ratio:1; border-radius:14px; border:2px solid transparent;
+    background-size:cover; background-position:center; position:relative;
+    transition:transform .15s, border-color .2s;
+  }
+  .bg-swatch:active{transform:scale(.94);}
+  .bg-swatch.selected{border-color:#fff; box-shadow:0 0 0 2px var(--accent);}
+  .bg-swatch.selected::after{
+    content:"✓"; position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+    color:#fff; font-weight:900; font-size:18px; text-shadow:0 2px 8px rgba(0,0,0,.6);
+  }
+
+  /* Modal */
+  .modal-back{
+    position:fixed; inset:0; z-index:200; background:rgba(5,6,18,.7);
+    backdrop-filter:blur(6px); display:flex; align-items:flex-end;
+    animation:fadeIn .2s ease;
+  }
+  .modal-sheet{
+    width:100%; max-height:88dvh; overflow-y:auto;
+    background:var(--card); border-radius:28px 28px 0 0;
+    padding:22px 20px calc(22px + var(--safe-bottom));
+    animation:slideSheet .3s cubic-bezier(.32,.72,0,1);
+  }
+  @keyframes slideSheet{from{transform:translateY(100%);}to{transform:translateY(0);}}
+  .modal-sheet h3{margin:0 0 6px; font-size:20px;}
+  .modal-sheet .mh-sub{margin:0 0 18px; color:var(--muted); font-size:14px;}
+  .sheet-handle{width:44px;height:5px;border-radius:3px;background:rgba(255,255,255,.2);margin:0 auto 16px;}
+
+  .toast{
+    position:fixed; left:50%; bottom:calc(110px + var(--safe-bottom));
+    transform:translateX(-50%) translateY(20px); z-index:500;
+    background:var(--card2); color:var(--text); padding:12px 20px;
+    border-radius:16px; font-size:14px; font-weight:600;
+    box-shadow:0 10px 40px rgba(0,0,0,.5);
+    opacity:0; pointer-events:none; transition:all .3s ease;
+    border:1px solid rgba(255,255,255,.1); max-width:88vw; text-align:center;
+  }
+  .toast.show{opacity:1; transform:translateX(-50%) translateY(0);}
+
+  .install-banner{
+    display:flex; align-items:center; gap:12px;
+    background:linear-gradient(135deg,rgba(109,94,252,.25),rgba(255,107,203,.2));
+    border:1px solid rgba(109,94,252,.4);
+    border-radius:var(--radius); padding:14px; margin-bottom:16px;
+    animation:slideUp .4s ease;
+  }
+  .install-banner .ib-icon{font-size:26px;}
+  .install-banner .ib-text{flex:1; font-size:13px; line-height:1.4;}
+  .install-banner .ib-text b{display:block; font-size:14px; margin-bottom:2px;}
+
+  /* iOS install hint */
+  .ios-hint{
+    position:fixed; inset:0; z-index:300; background:rgba(5,6,18,.85);
+    backdrop-filter:blur(8px); display:flex; align-items:center; justify-content:center;
+    padding:24px; animation:fadeIn .3s ease;
+  }
+  .ios-hint-card{
+    background:var(--card); border-radius:24px; padding:26px 22px; max-width:340px;
+    text-align:center; border:1px solid rgba(255,255,255,.1);
+  }
+  .ios-hint-card h3{margin:0 0 10px; font-size:19px;}
+  .ios-hint-card p{margin:0 0 16px; color:var(--muted); font-size:14px; line-height:1.5;}
+  .ios-hint-card .share-icon{font-size:40px; margin-bottom:12px;}
+  .ios-hint-card .arrow{font-size:28px; margin:10px 0; animation:bounce 1.5s infinite;}
+
+  .split-row{display:flex; gap:10px;}
+  .split-row > *{flex:1;}
+
+  .tag{
+    display:inline-block; font-size:11px; font-weight:700; padding:3px 9px;
+    border-radius:8px; background:rgba(255,255,255,.08); color:var(--muted);
+  }
+  .who-badge{
+    display:inline-flex; align-items:center; gap:5px; font-size:12px;
+    font-weight:700; padding:3px 10px; border-radius:20px;
+    background:rgba(109,94,252,.18); color:#b9b2ff;
+  }
+  .who-badge .dot{width:8px;height:8px;border-radius:50%;background:currentColor;}
+
+  .loading-inline{display:flex; align-items:center; justify-content:center; gap:10px; padding:24px; color:var(--muted); font-size:14px;}
+  .loading-inline .spinner{width:22px;height:22px;border-width:2px;border-top-color:var(--accent);}
+
+  @media (min-width:600px){
+    .content, #loginScreen{max-width:520px; margin:0 auto; width:100%;}
+    .bottomnav{max-width:520px; left:50%; transform:translateX(-50%);}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- Splash -->
+  <div id="splash">
+    <div class="logo-badge">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
+    </div>
+    <h1>Сімейний Трекер</h1>
+    <p>Завантаження...</p>
+    <div class="spinner" style="margin-top:8px;"></div>
+  </div>
+
+  <!-- LOGIN SCREEN -->
+  <div id="loginScreen" class="hidden">
+    <div class="login-hero">
+      <div class="badge">
+        <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
+      </div>
+      <h1>Хто ти?</h1>
+      <p>Обери свій профіль і введи PIN</p>
+    </div>
+    <div class="profiles" id="profilesList"></div>
+    <div class="pin-panel hidden" id="pinPanel">
+      <h2 id="pinTitle">Введи PIN</h2>
+      <p class="sub" id="pinSub">4 цифри</p>
+      <div class="pin-dots" id="pinDots">
+        <div class="pin-dot"></div><div class="pin-dot"></div><div class="pin-dot"></div><div class="pin-dot"></div>
+      </div>
+      <div class="keypad" id="keypad"></div>
+      <div class="pin-error" id="pinError"></div>
+    </div>
+  </div>
+
+  <!-- MAIN APP -->
+  <div id="mainApp" class="hidden">
+    <div class="topbar">
+      <div class="me">
+        <div class="avatar" id="topAvatar"></div>
+        <div class="me-text">
+          <span class="hi">Привіт 👋</span>
+          <span class="nm" id="topName">—</span>
+        </div>
+      </div>
+      <div style="display:flex; gap:8px;">
+        <button class="icon-btn" id="installBtnTop" title="Встановити додаток" style="display:none;">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        </button>
+        <button class="icon-btn" id="logoutBtn" title="Вийти">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="content" id="content">
+      <!-- Pages rendered dynamically -->
+    </div>
+
+    <div class="bottomnav" id="bottomNav"></div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script type="module">
+/* ============================================================
+   FIREBASE CONFIG
+   ============================================================
+   👇👇👇 ВСТАВТЕ СВІЙ firebaseConfig ТУТ 👇👇👇
+   ============================================================ */
+const firebaseConfig = {
+  apiKey: "YOUR_API_KEY",
+  authDomain: "YOUR_PROJECT.firebaseapp.com",
+  projectId: "YOUR_PROJECT_ID",
+  storageBucket: "YOUR_PROJECT.appspot.com",
+  messagingSenderId: "YOUR_SENDER_ID",
+  appId: "YOUR_APP_ID"
+};
+/* ============================================================
+   👆👆👆 КІНЕЦЬ FIREBASE CONFIG 👆👆👆
+   ============================================================ */
+
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {
+  getFirestore, collection, doc, onSnapshot, setDoc, updateDoc, deleteDoc,
+  addDoc, getDocs, query, orderBy, limit, serverTimestamp, getDoc
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+
+/* ---------- Constants ---------- */
+const PROFILES = [
+  { id: "mama",    defaultName: "Мама",     role: "admin",   defaultPin: "0000" },
+  { id: "sister1", defaultName: "Сестра 1", role: "member",  defaultPin: "1111" },
+  { id: "sister2", defaultName: "Сестра 2", role: "member",  defaultPin: "2222" }
+];
+const SISTER_IDS = ["sister1", "sister2"];
+
+const BACKGROUNDS = [
+  "linear-gradient(135deg,#6d5efc,#ff6bcb)",
+  "linear-gradient(135deg,#0f9b8e,#3fd0c9)",
+  "linear-gradient(135deg,#ff8a3d,#ff3d68)",
+  "linear-gradient(135deg,#2b6cff,#7b3dff)",
+  "linear-gradient(135deg,#12b886,#a8e063)",
+  "linear-gradient(135deg,#f7971e,#ffd200)",
+  "linear-gradient(135deg,#0f1226,#3a3f7a)",
+  "linear-gradient(135deg,#ff6bcb,#a06bff)"
+];
+
+const PIN_LEN = 4;
+
+/* ---------- State ---------- */
+const S = {
+  users: {},         // id -> {name, age, pin, avatar, bg, role, ready}
+  tasks: [],         // array
+  events: [],        // array
+  stats: {},         // id -> {points, quality, rework, streak, wins}
+  currentId: null,   // logged in profile id
+  tab: "mine",
+  loaded: { users:false, tasks:false, events:false, stats:false },
+  unsubs: []
+};
+
+/* ---------- Helpers ---------- */
+const $ = (sel, root=document) => root.querySelector(sel);
+const el = (tag, cls, html) => { const n=document.createElement(tag); if(cls)n.className=cls; if(html!=null)n.innerHTML=html; return n; };
+const esc = (s)=> String(s??"").replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmtAge = (u)=> u && u.age ? `${esc(u.name||"")}, ${u.age} ${ageWord(u.age)}` : esc(u?.name||"");
+function ageWord(n){ const a=Math.abs(n)%100; const b=a%10; if(a>10&&a<20)return "років"; if(b===1)return "рік"; if(b>=2&&b<=4)return "роки"; return "років"; }
+const clamp = (v,a,b)=> Math.max(a,Math.min(b,v));
+const nowMs = ()=> Date.now();
+
+function toast(msg){
+  const t = $("#toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(t._t);
+  t._t = setTimeout(()=>t.classList.remove("show"), 2600);
+}
+
+function defaultUser(p){
+  return {
+    name: p.defaultName,
+    age: 0,
+    pin: p.defaultPin,
+    avatar: "",
+    bg: BACKGROUNDS[PROFILES.findIndex(x=>x.id===p.id) % BACKGROUNDS.length],
+    role: p.role,
+    createdAt: nowMs()
+  };
+}
+
+/* ---------- localStorage auth ---------- */
+const LS_KEY = "familyTracker.currentUser";
+function saveLogin(id){ try{ localStorage.setItem(LS_KEY, id); }catch(e){} }
+function loadLogin(){ try{ return localStorage.getItem(LS_KEY); }catch(e){ return null; } }
+function clearLogin(){ try{ localStorage.removeItem(LS_KEY); }catch(e){} }
+
+/* ---------- Firestore sync ---------- */
+function startListeners(){
+  // Users
+  const usersUnsub = onSnapshot(collection(db,"users"), snap=>{
+    const incoming = {};
+    snap.forEach(d=>{ incoming[d.id]=d.data(); });
+    PROFILES.forEach(p=>{
+      if(!incoming[p.id]) incoming[p.id] = defaultUser(p);
+    });
+    S.users = incoming;
+    S.loaded.users = true;
+    afterData();
+  }, err=>{ console.error("users",err); toast("Помилка синхронізації профілів"); });
+
+  // Ensure users exist in DB
+  (async ()=>{
+    for(const p of PROFILES){
+      const ref = doc(db,"users",p.id);
+      try{
+        const d = await getDoc(ref);
+        if(!d.exists()) await setDoc(ref, defaultUser(p));
+      }catch(e){ console.error("ensure user",p.id,e); }
+    }
+  })();
+
+  // Tasks
+  const tasksUnsub = onSnapshot(collection(db,"tasks"), snap=>{
+    const arr=[];
+    snap.forEach(d=> arr.push({id:d.id, ...d.data()}));
+    arr.sort((a,b)=> (b.createdAt||0)-(a.createdAt||0));
+    S.tasks = arr;
+    S.loaded.tasks = true;
+    afterData();
+  }, err=>{ console.error("tasks",err); });
+
+  // Events
+  const eventsUnsub = onSnapshot(query(collection(db,"events"), orderBy("ts","desc"), limit(50)), snap=>{
+    const arr=[];
+    snap.forEach(d=> arr.push({id:d.id, ...d.data()}));
+    S.events = arr;
+    S.loaded.events = true;
+    afterData();
+  }, err=>{ console.error("events",err); });
+
+  // Stats
+  const statsUnsub = onSnapshot(collection(db,"stats"), snap=>{
+    const inc={};
+    snap.forEach(d=> inc[d.id]=d.data());
+    S.stats = inc;
+    S.loaded.stats = true;
+    afterData();
+  }, err=>{ console.error("stats",err); });
+
+  S.unsubs = [usersUnsub,tasksUnsub,eventsUnsub,statsUnsub];
+}
+
+function stopListeners(){
+  S.unsubs.forEach(u=>{ try{u();}catch(e){} });
+  S.unsubs = [];
+  S.loaded = { users:false, tasks:false, events:false, stats:false };
+}
+
+async function addEvent(text, icon="•"){
+  try{
+    await addDoc(collection(db,"events"), { text, icon, ts: nowMs(), by: S.currentId||"system" });
+  }catch(e){ console.error("event",e); }
+}
+
+/* ---------- Stats helpers ---------- */
+function getStat(id){
+  return S.stats[id] || { points:0, quality:0, rework:0, streak:0, wins:0, roundPoints:0 };
+}
+async function ensureStat(id){
+  if(S.stats[id]) return;
+  try{ await setDoc(doc(db,"stats",id), {points:0,quality:0,rework:0,streak:0,wins:0}, {merge:true}); }catch(e){}
+}
+async function bumpStat(id, patch){
+  const ref = doc(db,"stats",id);
+  const cur = getStat(id);
+  const merged = { ...cur };
+  Object.keys(patch).forEach(k=>{ merged[k] = (merged[k]||0) + patch[k]; });
+  try{ await setDoc(ref, merged, {merge:true}); }catch(e){ console.error("bumpStat",e); }
+}
+
+/* ---------- Auth flow ---------- */
+function renderLoginProfiles(){
+  const wrap = $("#profilesList");
+  wrap.innerHTML="";
+  PROFILES.forEach(p=>{
+    const u = S.users[p.id] || defaultUser(p);
+    const card = el("button","profile-card");
+    card.dataset.id = p.id;
+    const av = el("div","avatar");
+    if(u.avatar){ const img=el("img"); img.src=u.avatar; av.appendChild(img); }
+    else av.textContent = (u.name||"?").trim().charAt(0).toUpperCase();
+    const info = el("div","profile-info");
+    const nm = el("div","profile-name", fmtAge(u));
+    const meta = el("div","profile-meta", p.role==="admin"?"Адміністратор":"Учасник");
+    info.appendChild(nm);
+    if(u.role==="admin"){ const tag=el("span","role-tag admin","АДМІН"); info.appendChild(tag); }
+    info.appendChild(meta);
+    card.appendChild(av); card.appendChild(info);
+    card.addEventListener("click", ()=> selectProfileForPin(p.id));
+    wrap.appendChild(card);
+  });
+}
+
+let pinBuf = "";
+let pinTarget = null;
+function selectProfileForPin(id){
+  pinTarget = id;
+  pinBuf = "";
+  document.querySelectorAll(".profile-card").forEach(c=>c.classList.toggle("selected", c.dataset.id===id));
+  const panel = $("#pinPanel");
+  panel.classList.remove("hidden");
+  const u = S.users[id] || {};
+  $("#pinTitle").textContent = `PIN для ${esc(u.name||"профілю")}`;
+  $("#pinSub").textContent = "Введи 4 цифри";
+  $("#pinError").textContent = "";
+  updatePinDots();
+  panel.scrollIntoView({behavior:"smooth", block:"end"});
+}
+
+function updatePinDots(err=false){
+  const dots = document.querySelectorAll("#pinDots .pin-dot");
+  dots.forEach((d,i)=>{
+    d.classList.toggle("filled", i<pinBuf.length);
+    d.classList.toggle("error", err);
+  });
+}
+
+function pressPin(digit){
+  if(pinBuf.length>=PIN_LEN) return;
+  pinBuf += digit;
+  updatePinDots();
+  if(pinBuf.length===PIN_LEN){
+    setTimeout(tryPin, 120);
+  }
+}
+
+function tryPin(){
+  const u = S.users[pinTarget];
+  if(!u){ pinBuf=""; updatePinDots(); return; }
+  const expected = String(u.pin ?? "0000");
+  if(pinBuf === expected){
+    loginAs(pinTarget);
+  }else{
+    updatePinDots(true);
+    $("#pinError").textContent = "Невірний PIN. Спробуй ще раз.";
+    setTimeout(()=>{ pinBuf=""; updatePinDots(); }, 500);
+  }
+}
+
+function buildKeypad(){
+  const kp = $("#keypad");
+  kp.innerHTML="";
+  ["1","2","3","4","5","6","7","8","9","del","0","ok"].forEach(k=>{
+    const b = el("button", k==="del"||k==="ok"?"fn":"", k==="del"?"⌫":(k==="ok"?"✓":k));
+    b.addEventListener("click", ()=>{
+      if(k==="del"){ pinBuf = pinBuf.slice(0,-1); updatePinDots(); }
+      else if(k==="ok"){ tryPin(); }
+      else pressPin(k);
+    });
+    kp.appendChild(b);
+  });
+}
+
+function loginAs(id){
+  S.currentId = id;
+  saveLogin(id);
+  $("#loginScreen").classList.add("hidden");
+  $("#mainApp").classList.remove("hidden");
+  pinBuf=""; pinTarget=null;
+  renderMain();
+}
+
+function logout(){
+  S.currentId = null;
+  clearLogin();
+  pinBuf=""; pinTarget=null;
+  $("#pinPanel").classList.add("hidden");
+  $("#mainApp").classList.add("hidden");
+  $("#loginScreen").classList.remove("hidden");
+  document.querySelectorAll(".profile-card").forEach(c=>c.classList.remove("selected"));
+  renderLoginProfiles();
+}
+
+/* ---------- Main render ---------- */
+function afterData(){
+  if(!S.currentId) return;
+  // update top bar
+  const u = S.users[S.currentId];
+  if(u){
+    $("#topName").textContent = fmtAge(u);
+    const av = $("#topAvatar");
+    av.innerHTML="";
+    if(u.avatar){ const img=el("img"); img.src=u.avatar; av.appendChild(img); }
+    else av.textContent = (u.name||"?").trim().charAt(0).toUpperCase();
+    applyBackground(u.bg);
+  }
+  if(!S.loaded.tasks || !S.loaded.users) {
+    // still loading
+  }
+  renderPage();
+}
+
+function applyBackground(bg){
+  if(!bg) return;
+  // apply subtle background to content area
+  const content = $("#content");
+  if(content){
+    content.style.background = `linear-gradient(180deg, rgba(15,18,38,.0), rgba(15,18,38,.0))`;
+    document.body.style.backgroundImage = bg.startsWith("linear-gradient") ? bg : `url("${bg}")`;
+    document.body.style.backgroundSize = "cover";
+    document.body.style.backgroundPosition = "center";
+    document.body.style.backgroundAttachment = "fixed";
+    // overlay
+    document.body.style.backgroundColor = "#0f1226";
+    document.body.style.backgroundBlendMode = "overlay";
+  }
+}
+
+function renderMain(){
+  renderTopBar();
+  renderBottomNav();
+  renderPage();
+}
+
+function renderTopBar(){
+  const u = S.users[S.currentId];
+  if(!u) return;
+  $("#topName").textContent = fmtAge(u);
+  const av = $("#topAvatar");
+  av.innerHTML="";
+  if(u.avatar){ const img=el("img"); img.src=u.avatar; av.appendChild(img); }
+  else av.textContent = (u.name||"?").trim().charAt(0).toUpperCase();
+  applyBackground(u.bg);
+}
+
+function renderBottomNav(){
+  const nav = $("#bottomNav");
+  nav.innerHTML="";
+  const role = S.users[S.currentId]?.role;
+  const tabs = role === "admin"
+    ? [
+        {id:"admin", label:"Керування", icon:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>'},
+        {id:"review", label:"Перевірка", icon:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>'},
+        {id:"compete", label:"Змагання", icon:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>'},
+        {id:"profile", label:"Профіль", icon:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>'}
+      ]
+    : [
+        {id:"mine", label:"Мої", icon:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>'},
+        {id:"other", label:"Сестра", icon:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>'},
+        {id:"compete", label:"Змагання", icon:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>'},
+        {id:"profile", label:"Профіль", icon:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>'}
+      ];
+  if(!tabs.find(t=>t.id===S.tab)) S.tab = tabs[0].id;
+  tabs.forEach(t=>{
+    const b = el("button","navbtn"+(S.tab===t.id?" active":""), t.icon + `<span>${t.label}</span>`);
+    b.addEventListener("click", ()=>{ S.tab=t.id; renderBottomNav(); renderPage(); });
+    nav.appendChild(b);
+  });
+}
+
+function renderPage(){
+  const content = $("#content");
+  if(!S.currentId) return;
+  if(!S.loaded.users){
+    content.innerHTML = `<div class="loading-inline"><div class="spinner"></div> Завантаження...</div>`;
+    return;
+  }
+  const role = S.users[S.currentId].role;
+  const map = {
+    admin: renderAdmin,
+    review: renderReview,
+    mine: renderMyTasks,
+    other: renderSisterTasks,
+    compete: renderCompete,
+    profile: renderProfile
+  };
+  const fn = map[S.tab] || renderMyTasks;
+  content.innerHTML="";
+  fn(content);
+}
+
+/* ---------- Render: Admin ---------- */
+function renderAdmin(root){
+  const wrap = el("div","tabpage");
+
+  // Install banner
+  wrap.appendChild(installBanner());
+
+  const head = el("div","section-title","Нове завдання");
+  wrap.appendChild(head);
+
+  const form = el("div","card");
+  form.innerHTML = `
+    <div class="field">
+      <label>Назва завдання</label>
+      <input id="ntTitle" type="text" placeholder="Наприклад: Прибрати в кімнаті" maxlength="80"/>
+    </div>
+    <div class="field">
+      <label>Опис (необов'язково)</label>
+      <textarea id="ntDesc" placeholder="Що саме потрібно зробити?" maxlength="300"></textarea>
+    </div>
+    <div class="split-row">
+      <div class="field">
+        <label>Бали</label>
+        <input id="ntPoints" type="number" min="1" max="1000" value="10"/>
+      </div>
+      <div class="field">
+        <label>Виконавець</label>
+        <select id="ntAssignee">
+          <option value="sister1">${esc(S.users.sister1?.name||"Сестра 1")}</option>
+          <option value="sister2">${esc(S.users.sister2?.name||"Сестра 2")}</option>
+        </select>
+      </div>
+    </div>
+    <button class="btn primary block" id="ntCreate">➕ Створити завдання</button>
+  `;
+  wrap.appendChild(form);
+
+  form.querySelector("#ntCreate").addEventListener("click", createTask);
+  form.querySelector("#ntAssignee").innerHTML = SISTER_IDS.map(id=>`<option value="${id}">${esc(S.users[id]?.name||id)}</option>`).join("");
+
+  // Active tasks list
+  const activeTitle = el("div","section-title","Активні завдання");
+  wrap.appendChild(activeTitle);
+
+  const active = S.tasks.filter(t=> t.status==="active" || t.status==="rework");
+  if(active.length===0){
+    wrap.appendChild(el("div","empty","Поки немає активних завдань"));
+  }else{
+    active.forEach(t=> wrap.appendChild(adminTaskCard(t)));
+  }
+
+  // Pending review
+  const pending = S.tasks.filter(t=> t.status==="pending");
+  const pTitle = el("div","section-title",`На перевірці (${pending.length})`);
+  wrap.appendChild(pTitle);
+  if(pending.length===0){
+    wrap.appendChild(el("div","empty","Немає завдань на перевірці"));
+  }else{
+    pending.forEach(t=> wrap.appendChild(adminPendingCard(t)));
+  }
+
+  // New round
+  const roundBtn = el("button","btn ghost block","🔄 Почати новий раунд");
+  roundBtn.style.marginTop="20px";
+  roundBtn.addEventListener("click", startNewRound);
+  wrap.appendChild(roundBtn);
+
+  root.appendChild(wrap);
+}
+
+function adminTaskCard(t){
+  const assignee = S.users[t.assignee] || {};
+  const card = el("div","task"+(t.status==="rework"?" rework":""));
+  card.innerHTML = `
+    <div class="task-top">
+      <div style="flex:1; min-width:0;">
+        <div class="task-title">${esc(t.title)}</div>
+        ${t.desc?`<div class="task-desc">${esc(t.desc)}</div>`:""}
+        <span class="who-badge"><span class="dot"></span>${esc(assignee.name||t.assignee)}</span>
+        ${t.status==="rework"?'<span class="status-pill pending" style="margin-left:6px;">Переробити</span>':''}
+      </div>
+      <div class="task-points">+${t.points}</div>
+    </div>
+    <div class="task-actions" style="margin-top:12px;">
+      <button class="btn good small" data-act="done">✓ Виконано</button>
+      <button class="btn bad small" data-act="del">🗑 Видалити</button>
+    </div>
+  `;
+  card.querySelector('[data-act="done"]').addEventListener("click", ()=> markDoneByAdmin(t));
+  card.querySelector('[data-act="del"]').addEventListener("click", ()=> deleteTask(t));
+  return card;
+}
+
+function adminPendingCard(t){
+  const assignee = S.users[t.assignee] || {};
+  const card = el("div","task");
+  card.innerHTML = `
+    <div class="task-top">
+      <div style="flex:1; min-width:0;">
+        <div class="status-pill wait">⏳ Очікує перевірки</div>
+        <div class="task-title">${esc(t.title)}</div>
+        ${t.desc?`<div class="task-desc">${esc(t.desc)}</div>`:""}
+        <span class="who-badge"><span class="dot"></span>${esc(assignee.name||t.assignee)}</span>
+      </div>
+      <div class="task-points">+${t.points}</div>
+    </div>
+    <div class="task-actions" style="margin-top:12px;">
+      <button class="btn good small" data-act="q100">✓ Якісно (+${t.points})</button>
+      <button class="btn mid small" data-act="q50">~ Так собі (+${Math.round(t.points/2)})</button>
+      <button class="btn bad small" data-act="q0">✗ Погано</button>
+    </div>
+  `;
+  card.querySelector('[data-act="q100"]').addEventListener("click", ()=> reviewTask(t, 1));
+  card.querySelector('[data-act="q50"]').addEventListener("click", ()=> reviewTask(t, 0.5));
+  card.querySelector('[data-act="q0"]').addEventListener("click", ()=> reviewTask(t, 0));
+  return card;
+}
+
+async function createTask(){
+  const title = $("#ntTitle").value.trim();
+  const desc = $("#ntDesc").value.trim();
+  const points = clamp(parseInt($("#ntPoints").value||"10",10)||10, 1, 1000);
+  const assignee = $("#ntAssignee").value;
+  if(!title){ toast("Введи назву завдання"); return; }
+  try{
+    await addDoc(collection(db,"tasks"), {
+      title, desc, points, assignee,
+      status:"active",
+      createdBy:S.currentId,
+      createdAt: nowMs(),
+      updatedAt: nowMs()
+    });
+    $("#ntTitle").value=""; $("#ntDesc").value=""; $("#ntPoints").value="10";
+    await addEvent(`${esc(S.users[S.currentId].name)} створила завдання "${esc(title)}" для ${esc(S.users[assignee]?.name||assignee)}`, "📝");
+    toast("Завдання створено");
+  }catch(e){ console.error(e); toast("Помилка створення"); }
+}
+
+async function markDoneByAdmin(t){
+  try{
+    await updateDoc(doc(db,"tasks",t.id), { status:"approved", reviewedAt: nowMs(), reviewedBy:S.currentId, quality:1 });
+    await ensureStat(t.assignee);
+    await bumpStat(t.assignee, { points: t.points, quality:1, streak:1 });
+    await addEvent(`Мама відмітила "${esc(t.title)}" як виконане для ${esc(S.users[t.assignee]?.name||"")} (+${t.points})`, "✅");
+    toast("Відмічено як виконане");
+  }catch(e){ console.error(e); toast("Помилка"); }
+}
+
+async function deleteTask(t){
+  try{
+    await deleteDoc(doc(db,"tasks",t.id));
+    await addEvent(`Мама видалила завдання "${esc(t.title)}"`, "🗑");
+    toast("Видалено");
+  }catch(e){ console.error(e); }
+}
+
+async function reviewTask(t, mult){
+  const award = Math.round(t.points * mult);
+  try{
+    if(mult===0){
+      await updateDoc(doc(db,"tasks",t.id), {
+        status:"rework",
+        reviewedAt: nowMs(),
+        reviewedBy:S.currentId,
+        quality:0,
+        updatedAt: nowMs()
+      });
+      await ensureStat(t.assignee);
+      await bumpStat(t.assignee, { rework:1, streak:-getStat(t.assignee).streak });
+      // reset streak to 0 explicitly
+      try{ await updateDoc(doc(db,"stats",t.assignee), { streak:0 }); }catch(e){}
+      await addEvent(`Мама оцінила "${esc(t.title)}" як "Погано" — переробити`, "❌");
+      toast("Повернуто на переробку");
+    }else{
+      await updateDoc(doc(db,"tasks",t.id), {
+        status:"approved",
+        reviewedAt: nowMs(),
+        reviewedBy:S.currentId,
+        quality: mult,
+        awarded: award,
+        updatedAt: nowMs()
+      });
+      await ensureStat(t.assignee);
+      const inc = { points: award };
+      if(mult===1){ inc.quality = 1; inc.streak = 1; }
+      else { inc.streak = -getStat(t.assignee).streak; }
+      await bumpStat(t.assignee, inc);
+      if(mult===0.5){
+        try{ await updateDoc(doc(db,"stats",t.assignee), { streak:0 }); }catch(e){}
+      }
+      const label = mult===1 ? "Якісно" : "Так собі";
+      await addEvent(`Мама оцінила "${esc(t.title)}" як "${label}" (+${award})`, mult===1?"🌟":"⚖️");
+      toast(`Оцінено: ${label} (+${award})`);
+    }
+  }catch(e){ console.error(e); toast("Помилка оцінки"); }
+}
+
+async function startNewRound(){
+  if(!confirm("Почати новий раунд? Поточні бали обнуляться, історія перемог збережеться.")) return;
+  try{
+    // determine winner
+    let maxP = -1, winner = null, tie=false;
+    SISTER_IDS.forEach(id=>{
+      const p = getStat(id).points||0;
+      if(p>maxP){ maxP=p; winner=id; tie=false; }
+      else if(p===maxP && p>0){ tie=true; }
+    });
+    for(const id of SISTER_IDS){
+      const st = getStat(id);
+      const patch = { points:0 };
+      if(!tie && winner===id && maxP>0){ patch.wins = (st.wins||0)+1; }
+      try{ await setDoc(doc(db,"stats",id), { ...st, ...patch }, {merge:true}); }catch(e){}
+    }
+    // clean up approved tasks
+    const approved = S.tasks.filter(t=> t.status==="approved");
+    for(const t of approved){ try{ await deleteDoc(doc(db,"tasks",t.id)); }catch(e){} }
+    // reset rework marks to active
+    for(const t of S.tasks.filter(t=>t.status==="rework")){
+      try{ await updateDoc(doc(db,"tasks",t.id), {status:"active"}); }catch(e){}
+    }
+    if(!tie && winner){
+      await addEvent(`🏆 Новий раунд! Перемогла ${esc(S.users[winner]?.name||"")} (${maxP} балів)`, "🏆");
+    }else{
+      await addEvent(`Новий раунд розпочато!`, "🔄");
+    }
+    toast("Новий раунд розпочато");
+  }catch(e){ console.error(e); }
+}
+
+/* ---------- Render: Review (admin) ---------- */
+function renderReview(root){
+  const wrap = el("div","tabpage");
+  wrap.appendChild(installBanner());
+  const pending = S.tasks.filter(t=> t.status==="pending");
+  wrap.appendChild(el("div","section-title",`На перевірці (${pending.length})`));
+  if(pending.length===0){
+    wrap.appendChild(el("div","empty","Немає завдань на перевірці 🎉"));
+  }else{
+    pending.forEach(t=> wrap.appendChild(adminPendingCard(t)));
+  }
+  root.appendChild(wrap);
+}
+
+/* ---------- Render: My tasks ---------- */
+function renderMyTasks(root){
+  const wrap = el("div","tabpage");
+  wrap.appendChild(installBanner());
+  const my = S.tasks.filter(t=> t.assignee===S.currentId);
+  const active = my.filter(t=> t.status==="active"||t.status==="rework");
+  const pending = my.filter(t=> t.status==="pending");
+  const approved = my.filter(t=> t.status==="approved");
+
+  wrap.appendChild(el("div","section-title","Активні"));
+  if(active.length===0){
+    wrap.appendChild(el("div","empty","Немає активних завдань. Відпочивай! 😎"));
+  }else{
+    active.forEach(t=> wrap.appendChild(myTaskCard(t)));
+  }
+
+  if(pending.length){
+    wrap.appendChild(el("div","section-title","На перевірці"));
+    pending.forEach(t=> wrap.appendChild(myPendingCard(t)));
+  }
+
+  if(approved.length){
+    wrap.appendChild(el("div","section-title","Виконані (останні)"));
+    approved.slice(0,8).forEach(t=> wrap.appendChild(myApprovedCard(t)));
+  }
+
+  root.appendChild(wrap);
+}
+
+function myTaskCard(t){
+  const card = el("div","task"+(t.status==="rework"?" rework":""));
+  card.innerHTML = `
+    <div class="task-top">
+      <div style="flex:1; min-width:0;">
+        <div class="task-title">${esc(t.title)}</div>
+        ${t.desc?`<div class="task-desc">${esc(t.desc)}</div>`:""}
+      </div>
+      <div class="task-points">+${t.points}</div>
+    </div>
+    <div class="task-actions" style="margin-top:12px;">
+      <button class="btn primary small" data-act="done">✓ Позначити виконаним</button>
+    </div>
+  `;
+  card.querySelector('[data-act="done"]').addEventListener("click", ()=> markDoneBySister(t));
+  return card;
+}
+
+function myPendingCard(t){
+  const card = el("div","task");
+  card.innerHTML = `
+    <div class="status-pill wait">⏳ Очікує перевірки мами</div>
+    <div class="task-top">
+      <div style="flex:1;"><div class="task-title">${esc(t.title)}</div></div>
+      <div class="task-points">+${t.points}</div>
+    </div>
+  `;
+  return card;
+}
+
+function myApprovedCard(t){
+  const q = t.quality===1 ? '<span class="status-pill done">✓ Якісно</span>'
+        : t.quality===0.5 ? '<span class="status-pill pending">~ Так собі</span>' : '';
+  const card = el("div","task");
+  card.innerHTML = `
+    ${q}
+    <div class="task-top">
+      <div style="flex:1;"><div class="task-title">${esc(t.title)}</div></div>
+      <div class="task-points">+${t.awarded ?? t.points}</div>
+    </div>
+  `;
+  return card;
+}
+
+async function markDoneBySister(t){
+  try{
+    await updateDoc(doc(db,"tasks",t.id), { status:"pending", markedDoneAt: nowMs(), updatedAt: nowMs() });
+    await addEvent(`${esc(S.users[S.currentId].name)} виконала "${esc(t.title)}" і чекає перевірки`, "⏳");
+    toast("Молодець! Чекай перевірки мами");
+  }catch(e){ console.error(e); toast("Помилка"); }
+}
+
+/* ---------- Render: Sister's tasks ---------- */
+function renderSisterTasks(root){
+  const wrap = el("div","tabpage");
+  wrap.appendChild(installBanner());
+  const otherId = SISTER_IDS.find(id=> id!==S.currentId);
+  const other = S.users[otherId] || {};
+  wrap.appendChild(el("div","section-title", `Завдання: ${esc(other.name||"сестра")}`));
+
+  const list = S.tasks.filter(t=> t.assignee===otherId);
+  if(list.length===0){
+    wrap.appendChild(el("div","empty","Поки немає завдань"));
+  }else{
+    list.forEach(t=>{
+      const card = el("div","task"+(t.status==="rework"?" rework":""));
+      const statusMap = {
+        active: '<span class="status-pill">Активне</span>',
+        pending: '<span class="status-pill wait">⏳ На перевірці</span>',
+        approved: '<span class="status-pill done">✓ Виконано</span>',
+        rework: '<span class="status-pill pending">Переробити</span>'
+      };
+      card.innerHTML = `
+        ${statusMap[t.status]||""}
+        <div class="task-top">
+          <div style="flex:1; min-width:0;">
+            <div class="task-title">${esc(t.title)}</div>
+            ${t.desc?`<div class="task-desc">${esc(t.desc)}</div>`:""}
+          </div>
+          <div class="task-points">+${t.points}</div>
+        </div>
+      `;
+      wrap.appendChild(card);
+    });
+  }
+  root.appendChild(wrap);
+}
+
+/* ---------- Render: Compete / Leaderboard ---------- */
+function renderCompete(root){
+  const wrap = el("div","tabpage");
+  wrap.appendChild(installBanner());
+
+  const stats = SISTER_IDS.map(id=>{
+    const u = S.users[id]||{};
+    const st = getStat(id);
+    const tasksApproved = S.tasks.filter(t=> t.assignee===id && t.status==="approved").length;
+    return { id, u, st, tasksApproved };
+  });
+  const maxPoints = Math.max(1, ...stats.map(s=> s.st.points||0));
+  const leader = stats.reduce((a,b)=> (b.st.points||0) > (a.st.points||0) ? b : a, stats[0]);
+
+  const cards = el("div","lb-cards");
+  stats.forEach(s=>{
+    const points = s.st.points||0;
+    const pct = Math.round((points/maxPoints)*100);
+    const bg = s.u.bg || BACKGROUNDS[0];
+    const card = el("div","lb-card");
+    card.style.backgroundImage = bg.startsWith("linear-gradient") ? bg : `url("${bg}")`;
+    const isLeader = leader.id===s.id && points>0;
+    card.innerHTML = `
+      ${isLeader?'<div class="lb-crown">👑</div>':''}
+      <div class="lb-head">
+        <div class="avatar">${s.u.avatar?`<img src="${s.u.avatar}">`:(s.u.name||"?").charAt(0).toUpperCase()}</div>
+        <div>
+          <div class="lb-name">${esc(s.u.name||s.id)}</div>
+          <div class="lb-sub">${s.u.age?s.u.age+" "+ageWord(s.u.age):"Учасник"}</div>
+        </div>
+      </div>
+      <div class="lb-points">${points} <small>балів</small></div>
+      <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
+      <div class="lb-stats">
+        <div class="lb-stat"><div class="v">${s.st.quality||0}</div><div class="l">Якісно</div></div>
+        <div class="lb-stat"><div class="v">${s.st.streak||0}</div><div class="l">Серія</div></div>
+        <div class="lb-stat"><div class="v">${s.st.wins||0}</div><div class="l">Перемог</div></div>
+      </div>
+    `;
+    cards.appendChild(card);
+  });
+  wrap.appendChild(cards);
+
+  // Feed
+  wrap.appendChild(el("div","section-title","Останні події"));
+  if(S.events.length===0){
+    wrap.appendChild(el("div","empty","Подій поки немає"));
+  }else{
+    S.events.forEach(ev=>{
+      const item = el("div","feed-item");
+      item.innerHTML = `
+        <div class="fi-icon">${esc(ev.icon||"•")}</div>
+        <div style="flex:1;">
+          <div class="fi-text">${ev.text}</div>
+          <div class="fi-time">${timeAgo(ev.ts)}</div>
+        </div>
+      `;
+      wrap.appendChild(item);
+    });
+  }
+
+  root.appendChild(wrap);
+}
+
+function timeAgo(ts){
+  if(!ts) return "";
+  const diff = Math.floor((nowMs()-ts)/1000);
+  if(diff<60) return "щойно";
+  if(diff<3600) return `${Math.floor(diff/60)} хв тому`;
+  if(diff<86400) return `${Math.floor(diff/3600)} год тому`;
+  return `${Math.floor(diff/86400)} дн тому`;
+}
+
+/* ---------- Render: Profile ---------- */
+function renderProfile(root){
+  const u = S.users[S.currentId];
+  if(!u) return;
+  const wrap = el("div","tabpage");
+  wrap.appendChild(installBanner());
+
+  const hero = el("div","profile-hero");
+  hero.style.backgroundImage = u.bg && !u.bg.startsWith("linear-gradient") ? `url("${u.bg}")` : (u.bg||BACKGROUNDS[0]);
+  hero.innerHTML = `
+    <div class="avatar">${u.avatar?`<img src="${u.avatar}">`:(u.name||"?").charAt(0).toUpperCase()}</div>
+    <h2>${esc(u.name||"")}</h2>
+    <p>${u.age?u.age+" "+ageWord(u.age):"Вік не вказано"} · ${u.role==="admin"?"Адміністратор":"Учасник"}</p>
+  `;
+  wrap.appendChild(hero);
+
+  // Edit fields
+  const form = el("div","card");
+  form.innerHTML = `
+    <div class="section-title" style="margin-top:0;">Редагувати профіль</div>
+    <div class="field">
+      <label>Ім'я</label>
+      <input id="pfName" type="text" value="${esc(u.name||"")}" maxlength="30"/>
+    </div>
+    <div class="field">
+      <label>Вік</label>
+      <input id="pfAge" type="number" min="1" max="99" value="${u.age||""}" placeholder="Скільки років?"/>
+    </div>
+    <div class="field">
+      <label>PIN (4 цифри)</label>
+      <input id="pfPin" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" value="${esc(u.pin||"")}"/>
+    </div>
+    <button class="btn primary block" id="pfSave">💾 Зберегти</button>
+  `;
+  form.querySelector("#pfSave").addEventListener("click", ()=>{
+    const name = form.querySelector("#pfName").value.trim() || u.name;
+    const age = clamp(parseInt(form.querySelector("#pfAge").value||"0",10)||0, 0, 120);
+    const pin = form.querySelector("#pfPin").value.trim();
+    if(!/^\d{4}$/.test(pin)){ toast("PIN має бути з 4 цифр"); return; }
+    updateProfile({ name, age, pin });
+  });
+  wrap.appendChild(form);
+
+  // Avatar upload
+  const avatarCard = el("div","card");
+  avatarCard.innerHTML = `
+    <div class="section-title" style="margin-top:0;">Аватарка</div>
+    <div style="display:flex; align-items:center; gap:14px; margin-bottom:12px;">
+      <div class="avatar" style="width:64px;height:64px;font-size:22px;">${u.avatar?`<img src="${u.avatar}">`:(u.name||"?").charAt(0).toUpperCase()}</div>
+      <div style="font-size:13px;color:var(--muted);">Завантаж фото з галереї телефону. Фото автоматично стискається.</div>
+    </div>
+    <input id="avatarInput" type="file" accept="image/*" style="display:none;"/>
+    <button class="btn block" id="avatarBtn">📷 Завантажити аватарку</button>
+  `;
+  const ai = avatarCard.querySelector("#avatarInput");
+  avatarCard.querySelector("#avatarBtn").addEventListener("click", ()=> ai.click());
+  ai.addEventListener("change", async (e)=>{
+    const file = e.target.files?.[0];
+    if(!file) return;
+    toast("Обробка фото...");
+    try{
+      const data = await compressImage(file, 400, 0.6);
+      await updateProfile({ avatar: data });
+      toast("Аватарку оновлено");
+    }catch(err){ console.error(err); toast("Помилка обробки фото"); }
+  });
+  wrap.appendChild(avatarCard);
+
+  // Background gallery
+  const bgCard = el("div","card");
+  bgCard.innerHTML = `<div class="section-title" style="margin-top:0;">Заставка</div>`;
+  const gal = el("div","gallery");
+  BACKGROUNDS.forEach((bg,i)=>{
+    const sw = el("button","bg-swatch"+(u.bg===bg?" selected":""));
+    sw.style.background = bg;
+    sw.addEventListener("click", ()=> updateProfile({ bg }));
+    gal.appendChild(sw);
+  });
+  bgCard.appendChild(gal);
+  const fileBg = el("input");
+  fileBg.type="file"; fileBg.accept="image/*"; fileBg.style.display="none";
+  const btnBg = el("button","btn block","🖼 Своє фото як заставка");
+  btnBg.style.marginTop="12px";
+  btnBg.addEventListener("click", ()=> fileBg.click());
+  fileBg.addEventListener("change", async (e)=>{
+    const file = e.target.files?.[0];
+    if(!file) return;
+    toast("Обробка фото...");
+    try{
+      const data = await compressImage(file, 400, 0.6);
+      await updateProfile({ bg: data });
+      toast("Заставку оновлено");
+    }catch(err){ console.error(err); toast("Помилка обробки фото"); }
+  });
+  bgCard.appendChild(btnBg);
+  bgCard.appendChild(fileBg);
+  wrap.appendChild(bgCard);
+
+  // Logout
+  const logoutBtn = el("button","btn ghost block","🚪 Вийти / Змінити акаунт");
+  logoutBtn.style.marginTop="8px";
+  logoutBtn.addEventListener("click", logout);
+  wrap.appendChild(logoutBtn);
+
+  root.appendChild(wrap);
+}
+
+async function updateProfile(patch){
+  if(!S.currentId) return;
+  try{
+    await updateDoc(doc(db,"users",S.currentId), patch);
+    toast("Збережено");
+  }catch(e){ console.error(e); toast("Помилка збереження"); }
+}
+
+/* ---------- Image compression ---------- */
+function compressImage(file, maxSide=400, quality=0.6){
+  return new Promise((resolve,reject)=>{
+    const reader = new FileReader();
+    reader.onload = ()=>{
+      const img = new Image();
+      img.onload = ()=>{
+        let {width:w, height:h} = img;
+        const scale = Math.min(1, maxSide/Math.max(w,h));
+        w = Math.round(w*scale); h = Math.round(h*scale);
+        const canvas = document.createElement("canvas");
+        canvas.width=w; canvas.height=h;
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(img,0,0,w,h);
+        let q = quality;
+        let data = canvas.toDataURL("image/jpeg", q);
+        // ensure < 100KB
+        while(data.length > 100*1024 && q > 0.2){
+          q -= 0.1;
+          data = canvas.toDataURL("image/jpeg", q);
+        }
+        resolve(data);
+      };
+      img.onerror = ()=> reject(new Error("img load"));
+      img.src = reader.result;
+    };
+    reader.onerror = ()=> reject(new Error("read"));
+    reader.readAsDataURL(file);
+  });
+}
+
+/* ---------- Install banner / PWA ---------- */
+let deferredPrompt = null;
+window.addEventListener("beforeinstallprompt", (e)=>{
+  e.preventDefault();
+  deferredPrompt = e;
+  document.querySelectorAll("[data-install-top]").forEach(b=> b.style.display="flex");
+  const top = $("#installBtnTop"); if(top) top.style.display="flex";
+});
+window.addEventListener("appinstalled", ()=>{ deferredPrompt=null; toast("Додаток встановлено 🎉"); });
+
+function isIOS(){
+  return /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+}
+function isStandalone(){
+  return window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+}
+
+function installBanner(){
+  const banner = el("div","install-banner");
+  if(isStandalone()){
+    banner.style.display = "none";
+    return banner;
+  }
+  banner.innerHTML = `
+    <div class="ib-icon">📲</div>
+    <div class="ib-text">
+      <b>Встановити додаток</b>
+      Швидкий доступ з головного екрану телефону
+    </div>
+    <button class="btn primary small">Встановити</button>
+  `;
+  banner.querySelector("button").addEventListener("click", triggerInstall);
+  return banner;
+}
+
+function triggerInstall(){
+  if(isStandalone()){ toast("Додаток вже встановлено"); return; }
+  if(deferredPrompt){
+    deferredPrompt.prompt();
+    deferredPrompt.userChoice.then(choice=>{
+      if(choice.outcome==="accepted") toast("Дякуємо! Додаток встановлюється...");
+      deferredPrompt = null;
+    });
+    return;
+  }
+  if(isIOS()){
+    showIOSHint();
+    return;
+  }
+  toast("Відкрий меню браузера → «Встановити додаток»");
+}
+
+function showIOSHint(){
+  const hint = el("div","ios-hint");
+  hint.innerHTML = `
+    <div class="ios-hint-card">
+      <div class="share-icon">📤</div>
+      <h3>Встановлення на iPhone</h3>
+      <p>Натисніть кнопку <b>«Поділитися»</b> внизу екрану Safari</p>
+      <div class="arrow">↓</div>
+      <p>Оберіть <b>«На екран Додому»</b> і натисніть <b>«Додати»</b></p>
+      <button class="btn primary block" id="iosClose">Зрозуміло</button>
+    </div>
+  `;
+  hint.addEventListener("click", (e)=>{ if(e.target===hint) hint.remove(); });
+  hint.querySelector("#iosClose").addEventListener("click", ()=> hint.remove());
+  document.body.appendChild(hint);
+}
+
+/* ---------- Init ---------- */
+function init(){
+  buildKeypad();
+  // Splash fade after listeners load
+  startListeners();
+  // Render login profiles as soon as users load
+  let splashDone = false;
+  const waitUsers = setInterval(()=>{
+    if(S.loaded.users){
+      clearInterval(waitUsers);
+      renderLoginProfiles();
+      // Try auto-login
+      const saved = loadLogin();
+      const splash = $("#splash");
+      if(saved && S.users[saved]){
+        // validate saved user exists
+        setTimeout(()=>{
+          loginAs(saved);
+          if(splashDone===false){ splash.classList.add("fade"); splashDone=true; setTimeout(()=>splash.remove(),500); }
+        }, 300);
+      }else{
+        $("#loginScreen").classList.remove("hidden");
+        if(splashDone===false){ splash.classList.add("fade"); splashDone=true; setTimeout(()=>splash.remove(),500); }
+      }
+    }
+  }, 200);
+  // Fallback: if users not loaded in 8s, show login anyway
+  setTimeout(()=>{
+    const splash = $("#splash");
+    if(splash && !splashDone){
+      splashDone = true;
+      splash.classList.add("fade");
+      setTimeout(()=>splash.remove(),500);
+      $("#loginScreen").classList.remove("hidden");
+      if(Object.keys(S.users).length===0) renderLoginProfiles();
+    }
+  }, 8000);
+
+  // Logout button
+  $("#logoutBtn").addEventListener("click", logout);
+  // Install top button
+  $("#installBtnTop").addEventListener("click", triggerInstall);
+}
+
+// Kick off
+init();
+
+// Re-render login profiles whenever users change and not logged in
+const _origAfterData = afterData;
+afterData = function(){
+  _origAfterData();
+  if(!S.currentId && S.loaded.users){
+    renderLoginProfiles();
+    const sel = document.querySelector(".profile-card.selected");
+    if(sel) sel.classList.add("selected");
+  }
+};
+</script>
+</body>
+</html>
