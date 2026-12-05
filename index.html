@@ -890,9 +890,8 @@
 /* ============================================================
    АВТООНОВЛЕННЯ ДОДАТКУ (без кешу на iOS/Android)
    ============================================================ */
-const APP_VERSION = "2.0";
+const APP_VERSION = "2.1-wheel-streak";
 (function checkVersion(){
-  // Видаляємо старі Service Workers, щоб PWA не застрягала на старих версіях
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.getRegistrations().then(regs => {
       regs.forEach(r => r.unregister());
@@ -900,12 +899,10 @@ const APP_VERSION = "2.0";
   }
   const stored = localStorage.getItem('app_version');
   if (stored !== APP_VERSION) {
-    // Очищаємо кеші
     if (typeof caches !== 'undefined') {
       caches.keys().then(keys => Promise.all(keys.map(k => caches.delete(k)))).catch(()=>{});
     }
     localStorage.setItem('app_version', APP_VERSION);
-    // М'яке перезавантаження, щоб підхопити нову версію
     setTimeout(() => window.location.reload(), 100);
   }
 })();
@@ -1004,7 +1001,7 @@ const S = {
   wheelSectors: [],
   statuses: {},
   wishProposals: [],
-  sharedGoals: [],          // <-- NEW: спільні цілі
+  sharedGoals: [],
   currentId: null,
   tab: "mine",
   adminSubtab: "tasks",
@@ -1062,7 +1059,7 @@ function defaultUser(p){
 
 /* ---------- localStorage ---------- */
 const LS_KEY = "familyTracker.currentUser";
-const LS_LOGGED_ID = "loggedUserId";          // <-- NEW: запам'ятовування входу
+const LS_LOGGED_ID = "loggedUserId";
 const LS_SOUND = "familyTracker.soundOn";
 const LS_THEME = "familyTracker.theme";
 const LS_NOTIF = "familyTracker.notifSeen";
@@ -1269,7 +1266,6 @@ function notifyUser(emoji, title, text){
 
 /* ---------- Firestore sync ---------- */
 function startListeners(){
-  // Завантаження users (для екрану входу та основного додатку)
   const usersUnsub = onSnapshot(collection(db,"users"), snap=>{
     const incoming = {};
     snap.forEach(d=>{ incoming[d.id]=d.data(); });
@@ -1277,7 +1273,6 @@ function startListeners(){
     S.users = incoming;
     S.loaded.users = true;
     afterData();
-    // Після завантаження профілів — спроба автоматичного входу
     tryAutoLogin();
   }, err=>{ console.error("users",err); toast("Помилка синхронізації профілів"); });
 
@@ -1368,7 +1363,6 @@ function startListeners(){
     afterData();
   }, err=>{ console.error("wishProposals",err); });
 
-  // ===== Спільні цілі (скарбничка) =====
   const sharedGoalsUnsub = onSnapshot(collection(db,"sharedGoals"), snap=>{
     const arr=[];
     snap.forEach(d=> arr.push({id:d.id, ...d.data()}));
@@ -1473,12 +1467,16 @@ async function bumpStat(id, patch){
   Object.keys(patch).forEach(k=>{ merged[k] = (merged[k]||0) + patch[k]; });
   try{ await setDoc(ref, merged, {merge:true}); }catch(e){ console.error("bumpStat",e); }
 }
-async function spendPoints(id, amount){
+
+/** Зменшити streak на 5 після обертання колеса (не нижче 0) */
+async function spendStreak(id, amount){
   const ref = doc(db,"stats",id);
-  try{ await updateDoc(ref, { points: increment(-amount) }); }catch(e){ console.error(e); }
+  const cur = getStat(id);
+  const newStreak = Math.max(0, (cur.streak || 0) - amount);
+  try{ await setDoc(ref, { streak: newStreak }, {merge:true}); }catch(e){ console.error("spendStreak",e); }
 }
 
-/* ---------- Автоматичний вхід (запам'ятовування) ---------- */
+/* ---------- Автоматичний вхід ---------- */
 function tryAutoLogin(){
   if(S.currentId) return;
   if(!S.loaded.users) return;
@@ -1486,7 +1484,6 @@ function tryAutoLogin(){
   if(savedId && PROFILES.some(p=>p.id===savedId)){
     loginAs(savedId, true);
   }else{
-    // Показуємо екран входу
     $("#splash").classList.add("fade");
     setTimeout(()=> $("#splash").classList.add("hidden"), 400);
     $("#loginScreen").classList.remove("hidden");
@@ -2024,6 +2021,7 @@ async function markDoneByAdmin(t){
   try{
     await updateDoc(doc(db,"tasks",t.id), { status:"approved", reviewedAt: nowMs(), reviewedBy:S.currentId, quality:1 });
     await ensureStat(t.assignee);
+    // Якісно → streak +1
     await bumpStat(t.assignee, { points: t.points, xp: t.points, quality:1, streak:1 });
     await addEvent(`Мама відмітила "${esc(t.title)}" як виконане для ${esc(S.users[t.assignee]?.name||"")} (+${t.points})`, "✅");
     sfxCoin();
@@ -2051,318 +2049,293 @@ async function reviewTask(t, mult){
     await ensureStat(t.assignee);
     if(mult > 0){
       const pts = Math.round(t.points * mult);
-      await bumpStat(t.assignee, { points: pts, xp: pts, quality: mult===1?1:0, streak: mult===1?1:0, rework: mult===0.5?1:0 });
+      // Якісно (mult === 1) → streak +1; Так собі (0.5) → streak без змін, але скидаємо? 
+      // За умовою: «Так собі» або «Погано» — streak скидається на 0.
+      if(mult === 1){
+        await bumpStat(t.assignee, { points: pts, xp: pts, quality: 1, streak: 1 });
+      }else{
+        await bumpStat(t.assignee, { points: pts, xp: pts, quality: 0, streak: 0 }); // скидання
+      }
       sfxCoin();
       if(mult===1) launchConfetti();
     }else{
+      // Погано → скидання streak
       await bumpStat(t.assignee, { rework:1, streak:0 });
       sfxSad();
     }
-    const verdict = mult===1?"якісно":(mult===0.5?"так собі":"на переробку");
-    await addEvent(`Мама оцінила "${esc(t.title)}" — ${verdict}`, mult===0?"❌":"⭐");
+    const verdict = mult===1?"якісно":(mult===0.5?"так собі":"погано");
+    await addEvent(`Мама оцінила "${esc(t.title)}" для ${esc(S.users[t.assignee]?.name||"")} — ${verdict}`, mult===1?"🌟":(mult===0.5?"⚖️":"❌"));
     detectReviewNotify(t.id, t.assignee, mult, t.title);
     toast("Оцінку збережено");
-  }catch(e){ console.error(e); toast("Помилка"); }
+  }catch(e){ console.error(e); toast("Помилка оцінки"); }
 }
 
 async function startNewRound(){
+  // скидання roundPoints
   try{
-    for(const p of PROFILES){
-      await setDoc(doc(db,"stats",p.id), { roundPoints:0 }, {merge:true});
+    for(const id of SISTER_IDS){
+      await setDoc(doc(db,"stats",id), { roundPoints: 0 }, {merge:true});
     }
-    await addEvent("Мама почала новий раунд змагання", "🔄");
-    toast("Новий раунд почато");
+    await addEvent("Мама почала новий раунд 🏁", "🔄");
+    toast("Новий раунд розпочато");
   }catch(e){ console.error(e); }
 }
 
 /* ============================================================
-   Render: Shop (with shared goals)
-   ============================================================ */
-function renderShop(root){
-  const wrap = el("div","tabpage");
-  wrap.appendChild(installBanner());
-  const u = S.users[S.currentId] || {};
-  const role = u.role || "member";
-  const stat = getStat(S.currentId);
-  const chip = el("div","balance-chip", `💰 ${stat.points||0} балів`);
-  wrap.appendChild(chip);
-
-  // ===== Спільні цілі (Скарбничка) =====
-  wrap.appendChild(renderSharedGoals(role));
-
-  // ===== Мої покупки / Призи =====
-  wrap.appendChild(el("div","section-title","🎁 Призи"));
-  if(S.prizes.length === 0){
-    wrap.appendChild(el("div","empty","Призів поки немає"));
-  }else{
-    const grid = el("div","shop-grid");
-    S.prizes.forEach(p=>{
-      const card = el("div","prize-card");
-      card.innerHTML = `
-        <div class="prize-emoji">${esc(p.emoji||"🎁")}</div>
-        <div class="prize-name">${esc(p.name)}</div>
-        <div class="prize-desc">${esc(p.desc||"")}</div>
-        <div class="prize-price">${p.price} балів</div>
-      `;
-      const buy = el("button","btn primary block","Купити");
-      buy.disabled = stat.points < p.price;
-      buy.addEventListener("click", ()=> buyPrize(p));
-      card.appendChild(buy);
-      grid.appendChild(card);
-    });
-    wrap.appendChild(grid);
-  }
-
-  wrap.appendChild(el("div","section-title","🛍 Останні покупки"));
-  if(S.purchases.length === 0){
-    wrap.appendChild(el("div","empty","Покупок ще немає"));
-  }else{
-    S.purchases.slice(0,20).forEach(pr=>{
-      const by = S.users[pr.userId]?.name || pr.userId;
-      const row = el("div","purchase-row");
-      row.innerHTML = `
-        <div class="pr-emoji">${esc(pr.emoji||"🎁")}</div>
-        <div class="pr-info">
-          <div class="pr-name">${esc(pr.name)}</div>
-          <div class="pr-by">${esc(by)} · ${timeAgo(pr.ts)}</div>
-        </div>
-        <div class="tag">${pr.price} балів</div>
-      `;
-      wrap.appendChild(row);
-    });
-  }
-
-  root.appendChild(wrap);
-}
-
-function renderSharedGoals(role){
-  const wrap = el("div","");
-  wrap.appendChild(el("div","section-title","🐷 Спільні цілі (Скарбничка)"));
-  if(!S.loaded.sharedGoals){
-    wrap.appendChild(el("div","loading-inline","<div class='spinner'></div> Завантаження цілей..."));
-    return wrap;
-  }
-  if(S.sharedGoals.length === 0){
-    wrap.appendChild(el("div","empty","Спільних цілей поки немає"));
-    return wrap;
-  }
-  S.sharedGoals.forEach(g=>{
-    const target = g.target || 1;
-    const current = g.current || 0;
-    const pct = Math.min(100, Math.round((current/target)*100));
-    const card = el("div","goal-card"+(current>=target?" done":""));
-    card.innerHTML = `
-      <div class="goal-head">
-        <div class="goal-emoji">${esc(g.emoji||"🧸")}</div>
-        <div style="flex:1;min-width:0;">
-          <div class="goal-title">${esc(g.title||"Спільна ціль")}</div>
-          <div class="goal-sub">${g.active!==false ? "Активна" : "Завершена"}</div>
-        </div>
-      </div>
-      <div class="goal-progress"><div class="goal-fill" style="width:${pct}%"></div></div>
-      <div class="goal-nums"><span>${current} / ${target}</span><span>${pct}%</span></div>
-    `;
-    if(current>=target){
-      card.appendChild(el("span","goal-done-tag","✅ Ціль досягнута!"));
-      if(role==="admin"){
-        const resetBtn = el("button","btn good block","✅ Підтвердити та скинути");
-        resetBtn.style.marginTop = "8px";
-        resetBtn.addEventListener("click", ()=> confirmSharedGoal(g));
-        card.appendChild(resetBtn);
-      }
-    }else{
-      if(role!=="admin"){
-        const contribute = el("button","btn primary block","💰 Скинутися");
-        contribute.addEventListener("click", ()=> openContributeModal(g));
-        card.appendChild(contribute);
-      }else{
-        card.appendChild(el("div","goal-sub","Чекаємо, поки сестри скинуться 💸"));
-      }
-    }
-    wrap.appendChild(card);
-  });
-  return wrap;
-}
-
-function openContributeModal(goal){
-  const back = el("div","modal-back");
-  const sheet = el("div","modal-sheet");
-  sheet.innerHTML = `
-    <div class="sheet-handle"></div>
-    <h3>Скинутися на ціль</h3>
-    <p class="mh-sub">${esc(goal.emoji||"🧸")} ${esc(goal.title)}</p>
-  `;
-  const input = el("input");
-  input.type = "number";
-  input.min = "1";
-  input.max = "10000";
-  input.value = "10";
-  input.placeholder = "Сума балів";
-  input.style.cssText = "width:100%; padding:14px; border-radius:14px; background:var(--card2); color:var(--text); border:1px solid var(--border); font-size:15px; margin-bottom:10px;";
-  sheet.appendChild(input);
-  const send = el("button","btn primary block","Скинутися");
-  send.addEventListener("click", async ()=>{
-    const amount = clamp(parseInt(input.value||"0",10)||0, 1, 10000);
-    if(!amount){ toast("Введи суму"); return; }
-    const stat = getStat(S.currentId);
-    if((stat.points||0) < amount){ toast("Недостатньо балів"); return; }
-    try{
-      await spendPoints(S.currentId, amount);
-      await updateDoc(doc(db,"sharedGoals",goal.id), { current: increment(amount) });
-      await addEvent(`${esc(S.users[S.currentId].name)} скинула ${amount} балів на ціль "${esc(goal.title)}"`, "🐷");
-      back.remove();
-      toast("Додано до скарбнички 🎉");
-    }catch(e){ console.error(e); toast("Помилка"); }
-  });
-  sheet.appendChild(send);
-  const cancel = el("button","btn ghost block","Скасувати");
-  cancel.style.marginTop = "8px";
-  cancel.addEventListener("click", ()=> back.remove());
-  sheet.appendChild(cancel);
-  back.appendChild(sheet);
-  back.addEventListener("click", e=>{ if(e.target===back) back.remove(); });
-  document.body.appendChild(back);
-}
-
-async function confirmSharedGoal(goal){
-  try{
-    await updateDoc(doc(db,"sharedGoals",goal.id), {
-      current: 0,
-      active: true,
-      confirmedAt: nowMs()
-    });
-    await addEvent(`Мама підтвердила виконання спільної цілі "${esc(goal.title)}" і скинула прогрес`, "🎉");
-    toast("Ціль підтверджено та скинуто ✅");
-  }catch(e){ console.error(e); toast("Помилка підтвердження"); }
-}
-
-async function buyPrize(p){
-  const stat = getStat(S.currentId);
-  if((stat.points||0) < p.price){ toast("Недостатньо балів"); return; }
-  try{
-    await spendPoints(S.currentId, p.price);
-    await addDoc(collection(db,"purchases"), {
-      prizeId: p.id,
-      name: p.name,
-      emoji: p.emoji||"🎁",
-      price: p.price,
-      userId: S.currentId,
-      ts: nowMs()
-    });
-    await addEvent(`${esc(S.users[S.currentId].name)} купила ${esc(p.emoji||"🎁")} "${esc(p.name)}" за ${p.price} балів`, "🛍");
-    sfxCoin();
-    launchConfetti();
-    toast("Покупка успішна!");
-  }catch(e){ console.error(e); toast("Помилка покупки"); }
-}
-
-/* ============================================================
-   Render: Sister tasks
-   ============================================================ */
-function renderMyTasks(root){
-  const wrap = el("div","tabpage");
-  wrap.appendChild(installBanner());
-  wrap.appendChild(renderRemindFab());
-  wrap.appendChild(renderMyMoodPicker());
-  wrap.appendChild(renderStatusBar());
-
-  wrap.appendChild(el("div","section-title","Мої завдання"));
-  const mine = S.tasks.filter(t=> t.assignee === S.currentId);
-  const active = mine.filter(t=> t.status==="active" || t.status==="rework");
-  const pending = mine.filter(t=> t.status==="pending");
-  const approved = mine.filter(t=> t.status==="approved").slice(0,10);
-
-  if(active.length === 0 && pending.length === 0){
-    wrap.appendChild(el("div","empty","У тебе поки немає активних завдань"));
-  }
-  active.forEach(t=> wrap.appendChild(sisterTaskCard(t, "active")));
-  pending.forEach(t=> wrap.appendChild(sisterTaskCard(t, "pending")));
-
-  if(approved.length){
-    wrap.appendChild(el("div","section-title","Останні виконані"));
-    approved.forEach(t=> wrap.appendChild(sisterTaskCard(t, "approved")));
-  }
-
-  wrap.appendChild(el("div","section-title","Стрічка подій"));
-  if(S.events.length === 0) wrap.appendChild(el("div","empty","Подій поки немає"));
-  else{
-    S.events.slice(0,15).forEach(ev=>{
-      const item = el("div","feed-item");
-      item.innerHTML = `
-        <div class="fi-icon">${esc(ev.icon||"•")}</div>
-        <div style="flex:1;min-width:0;">
-          <div class="fi-text">${esc(ev.text)}</div>
-          <div class="fi-time">${timeAgo(ev.ts)}</div>
-        </div>
-      `;
-      wrap.appendChild(item);
-    });
-  }
-  root.appendChild(wrap);
-}
-
-function sisterTaskCard(t, mode){
-  const card = el("div","task"+(t.status==="rework"?" rework":""));
-  const statusPill = mode==="pending"
-    ? '<div class="status-pill wait">⏳ На перевірці</div>'
-    : (mode==="approved"
-        ? '<div class="status-pill done">✅ Виконано</div>'
-        : (t.status==="rework" ? '<div class="status-pill pending">🔄 Переробити</div>' : ""));
-  card.innerHTML = `
-    <div class="task-top">
-      <div style="flex:1;min-width:0;">
-        ${statusPill}
-        <div class="task-title">${esc(t.title)}</div>
-        ${t.desc?`<div class="task-desc">${esc(t.desc)}</div>`:""}
-      </div>
-      <div class="task-points">+${t.points}</div>
-    </div>
-  `;
-  if(mode==="active"){
-    const actions = el("div","task-actions");
-    actions.style.marginTop = "12px";
-    const done = el("button","btn good","✓ Я виконала");
-    done.addEventListener("click", ()=> submitTask(t));
-    actions.appendChild(done);
-    card.appendChild(actions);
-  }
-  return card;
-}
-
-async function submitTask(t){
-  try{
-    await updateDoc(doc(db,"tasks",t.id), { status:"pending", submittedAt: nowMs() });
-    await addEvent(`${esc(S.users[S.currentId].name)} здала завдання "${esc(t.title)}" на перевірку`, "📤");
-    notifyUser("📤","Надіслано на перевірку","Мама перевірить твоє завдання");
-    toast("Завдання на перевірці ✅");
-  }catch(e){ console.error(e); toast("Помилка"); }
-}
-
-/* ============================================================
-   Render: Sister's tasks (for "Сестра" tab)
-   ============================================================ */
-function renderSisterTasks(root){
-  const wrap = el("div","tabpage");
-  wrap.appendChild(installBanner());
-  const otherId = SISTER_IDS.find(id=>id !== S.currentId) || "sister1";
-  const other = S.users[otherId] || {};
-  wrap.appendChild(el("div","section-title", `Завдання для ${esc(other.name||otherId)}`));
-  const theirs = S.tasks.filter(t=> t.assignee === otherId);
-  if(theirs.length === 0) wrap.appendChild(el("div","empty","У неї поки немає завдань"));
-  theirs.forEach(t=> wrap.appendChild(sisterTaskCard(t, t.status==="approved"?"approved":(t.status==="pending"?"pending":"active"))));
-  root.appendChild(wrap);
-}
-
-/* ============================================================
-   Render: Review (mom)
+   Render: Review (mama)
    ============================================================ */
 function renderReview(root){
   const wrap = el("div","tabpage");
   wrap.appendChild(installBanner());
-  wrap.appendChild(el("div","section-title","Завдання на перевірці"));
+
+  // Повідомлення
+  wrap.appendChild(renderMomMessagesBlock());
+
+  // Черга перевірки
+  wrap.appendChild(el("div","section-title","⏳ На перевірці"));
   const pending = S.tasks.filter(t=> t.status==="pending");
-  if(pending.length === 0) wrap.appendChild(el("div","empty","Немає завдань на перевірці"));
+  if(pending.length===0) wrap.appendChild(el("div","empty","Немає завдань на перевірці"));
   else pending.forEach(t=> wrap.appendChild(adminPendingCard(t)));
+
+  // Пропозиції призів від сестер
+  const proposals = (S.wishProposals||[]).filter(p=>p.status==="pending");
+  wrap.appendChild(el("div","section-title",`⭐ Пропозиції призів (${proposals.length})`));
+  if(proposals.length===0) wrap.appendChild(el("div","empty","Немає нових пропозицій"));
+  else proposals.forEach(p=> wrap.appendChild(proposalCardMama(p)));
+
+  root.appendChild(wrap);
+}
+
+function proposalCardMama(p){
+  const fromName = S.users[p.fromId]?.name || "Сестра";
+  const card = el("div","proposal-card");
+  card.innerHTML = `
+    <div class="proposal-head">
+      <div class="proposal-emoji">${p.emoji||"🎁"}</div>
+      <div class="proposal-info">
+        <div class="proposal-title">${esc(p.title)}</div>
+        <div class="proposal-meta">від ${esc(fromName)} · ${timeAgo(p.ts)}</div>
+        <span class="proposal-type-tag ${p.type==="shared"?"shared":"personal"}">${p.type==="shared"?"Спільний приз":"Особистий приз"}</span>
+        <div class="proposal-status-pill">⏳ Очікує рішення</div>
+      </div>
+    </div>
+    <div class="proposal-price-row">
+      <input type="number" min="1" max="9999" placeholder="Ціна в балах" value="${p.suggestedPrice||50}" />
+    </div>
+    <div class="proposal-actions">
+      <button class="btn good small" data-act="approve">✅ Схвалити</button>
+      <button class="btn bad small" data-act="reject">❌ Відхилити</button>
+    </div>
+  `;
+  const priceInput = card.querySelector("input");
+  card.querySelector('[data-act="approve"]').addEventListener("click", async ()=>{
+    const price = clamp(parseInt(priceInput.value||"50",10)||50, 1, 9999);
+    await approveWishProposal(p, price);
+  });
+  card.querySelector('[data-act="reject"]').addEventListener("click", ()=> rejectWishProposal(p));
+  return card;
+}
+
+async function approveWishProposal(p, price){
+  try{
+    await updateDoc(doc(db,"wishProposals",p.id), {
+      status:"approved", approvedPrice: price, reviewedAt: nowMs(), reviewedBy:S.currentId
+    });
+    await addDoc(collection(db,"prizes"), {
+      emoji: p.emoji||"🎁",
+      name: p.title,
+      desc: p.desc||"",
+      price,
+      type: p.type||"personal",
+      createdBy: S.currentId,
+      createdAt: nowMs()
+    });
+    await addEvent(`Мама схвалила приз "${esc(p.title)}" за ${price} балів`, "🎁");
+    notifyUser("✅","Приз схвалено", `${p.emoji||"🎁"} ${p.title} · ${price} балів`);
+    toast("Приз додано в магазин");
+  }catch(e){ console.error(e); toast("Помилка"); }
+}
+
+async function rejectWishProposal(p){
+  try{
+    await updateDoc(doc(db,"wishProposals",p.id), {
+      status:"rejected", reviewedAt: nowMs(), reviewedBy:S.currentId
+    });
+    await addEvent(`Мама відхилила пропозицію "${esc(p.title)}"`, "❌");
+    toast("Пропозицію відхилено");
+  }catch(e){ console.error(e); }
+}
+
+/* ============================================================
+   Render: My tasks (sister)
+   ============================================================ */
+function renderMyTasks(root){
+  const wrap = el("div","tabpage");
+  wrap.appendChild(installBanner());
+  wrap.appendChild(renderStatusBar());
+  wrap.appendChild(renderMyMoodPicker());
+  wrap.appendChild(renderRemindFab());
+
+  // === Блок “Серія якісних завдань” ===
+  const st = getStat(S.currentId);
+  const streak = st.streak || 0;
+  const streakCard = el("div","card");
+  streakCard.innerHTML = `
+    <div class="section-title" style="margin-top:0;">🔥 Серія якісних завдань</div>
+    <div style="display:flex; align-items:center; gap:12px; margin-bottom:8px;">
+      <div style="font-size:34px;">🔥</div>
+      <div style="flex:1;">
+        <div style="font-weight:800; font-size:22px;">${streak} / ${STREAK_TARGET}</div>
+        <div style="font-size:12px; color:var(--muted);">Виконано якісно підряд</div>
+      </div>
+    </div>
+    <div class="progress-track" style="background:rgba(128,128,128,.15); margin-bottom:6px;">
+      <div class="progress-fill" style="width:${Math.min(100, (streak/STREAK_TARGET)*100)}%; background:linear-gradient(90deg,var(--good),var(--accent2));"></div>
+    </div>
+    <div style="font-size:12px; color:${streak>=STREAK_TARGET?'var(--good)':'var(--muted)'}; font-weight:700;">
+      ${streak>=STREAK_TARGET ? "✅ Можна крутити колесо Фортуни!" : "Збери 5 якісних завдань підряд, щоб обертати колесо"}
+    </div>
+  `;
+  wrap.appendChild(streakCard);
+
+  // Статус завдань
+  const mine = S.tasks.filter(t=> t.assignee === S.currentId);
+  const active = mine.filter(t=> t.status==="active" || t.status==="rework");
+  const pending = mine.filter(t=> t.status==="pending");
+  const approved = mine.filter(t=> t.status==="approved").slice(0,5);
+
+  wrap.appendChild(el("div","section-title",`Мої завдання (${active.length})`));
+  if(active.length===0) wrap.appendChild(el("div","empty","Немає активних завдань"));
+  else active.forEach(t=> wrap.appendChild(myTaskCard(t)));
+
+  if(pending.length){
+    wrap.appendChild(el("div","section-title",`На перевірці (${pending.length})`));
+    pending.forEach(t=>{
+      const card = el("div","task");
+      card.innerHTML = `
+        <div class="task-top">
+          <div style="flex:1; min-width:0;">
+            <div class="status-pill wait">⏳ Очікує перевірки мамою</div>
+            <div class="task-title">${esc(t.title)}</div>
+            ${t.desc?`<div class="task-desc">${esc(t.desc)}</div>`:""}
+          </div>
+          <div class="task-points">+${t.points}</div>
+        </div>
+      `;
+      wrap.appendChild(card);
+    });
+  }
+
+  if(approved.length){
+    wrap.appendChild(el("div","section-title","Нещодавно виконані"));
+    approved.forEach(t=>{
+      const card = el("div","task");
+      const q = t.quality===1?"✅ Якісно":(t.quality===0.5?"⚖️ Так собі":"❌ Переробка");
+      card.innerHTML = `
+        <div class="task-top">
+          <div style="flex:1; min-width:0;">
+            <div class="status-pill done">${q}</div>
+            <div class="task-title">${esc(t.title)}</div>
+          </div>
+          <div class="task-points">+${Math.round((t.points||0)*(t.quality||0))}</div>
+        </div>
+      `;
+      wrap.appendChild(card);
+    });
+  }
+
+  root.appendChild(wrap);
+}
+
+function myTaskCard(t){
+  const card = el("div","task"+(t.status==="rework"?" rework":""));
+  card.innerHTML = `
+    <div class="task-top">
+      <div style="flex:1; min-width:0;">
+        <div class="task-title">${esc(t.title)}</div>
+        ${t.desc?`<div class="task-desc">${esc(t.desc)}</div>`:""}
+        ${t.status==="rework"?'<div class="status-pill pending">Переробити</div>':''}
+      </div>
+      <div class="task-points">+${t.points}</div>
+    </div>
+    <div class="task-actions" style="margin-top:12px;">
+      <button class="btn primary small" data-act="finish">✅ Я виконала</button>
+    </div>
+  `;
+  card.querySelector('[data-act="finish"]').addEventListener("click", ()=> finishTask(t));
+  return card;
+}
+
+async function finishTask(t){
+  try{
+    await updateDoc(doc(db,"tasks",t.id), { status:"pending", finishedAt: nowMs() });
+    await addEvent(`${esc(S.users[S.currentId].name)} виконала "${esc(t.title)}" і чекає перевірки`, "📤");
+    notifyUser("📤","Надіслано на перевірку","Мама перевірить твоє завдання");
+    toast("Завдання надіслано на перевірку ✅");
+  }catch(e){ console.error(e); toast("Помилка"); }
+}
+
+/* ============================================================
+   Render: Sister tasks (other)
+   ============================================================ */
+function renderSisterTasks(root){
+  const wrap = el("div","tabpage");
+  wrap.appendChild(installBanner());
+  wrap.appendChild(renderStatusBar());
+
+  const otherId = SISTER_IDS.find(id=> id !== S.currentId) || SISTER_IDS[0];
+  const other = S.users[otherId] || {};
+  const st = getStat(otherId);
+
+  wrap.appendChild(el("div","section-title",`Сестра: ${esc(other.name||otherId)}`));
+
+  const card = el("div","card");
+  card.innerHTML = `
+    <div style="display:flex; align-items:center; gap:12px; margin-bottom:8px;">
+      <div class="avatar" style="width:48px;height:48px;">${other.avatar?`<img src="${other.avatar}"/>`:(other.name||"?").charAt(0).toUpperCase()}</div>
+      <div style="flex:1;">
+        <div style="font-weight:800;">${esc(other.name||otherId)}</div>
+        <div style="font-size:12px; color:var(--muted);">${esc(getTitle(st.xp||0))}</div>
+      </div>
+      <div style="text-align:right;">
+        <div style="font-weight:800; font-size:18px;">${st.points||0}</div>
+        <div style="font-size:11px; color:var(--muted);">балів</div>
+      </div>
+    </div>
+    <div style="display:flex; gap:8px; margin-top:8px;">
+      <div class="lb-stat" style="background:var(--card2); flex:1;">
+        <div class="v">${st.streak||0}</div>
+        <div class="l">Серія</div>
+      </div>
+      <div class="lb-stat" style="background:var(--card2); flex:1;">
+        <div class="v">${st.quality||0}</div>
+        <div class="l">Якісно</div>
+      </div>
+      <div class="lb-stat" style="background:var(--card2); flex:1;">
+        <div class="v">${st.rework||0}</div>
+        <div class="l">Переробки</div>
+      </div>
+    </div>
+  `;
+  wrap.appendChild(card);
+
+  const theirTasks = S.tasks.filter(t=> t.assignee === otherId && (t.status==="active" || t.status==="pending" || t.status==="rework"));
+  wrap.appendChild(el("div","section-title",`Завдання сестри (${theirTasks.length})`));
+  if(theirTasks.length===0) wrap.appendChild(el("div","empty","Немає активних завдань"));
+  else theirTasks.forEach(t=>{
+    const c = el("div","task");
+    c.innerHTML = `
+      <div class="task-top">
+        <div style="flex:1; min-width:0;">
+          <div class="task-title">${esc(t.title)}</div>
+          ${t.desc?`<div class="task-desc">${esc(t.desc)}</div>`:""}
+        </div>
+        <div class="task-points">+${t.points}</div>
+      </div>
+    `;
+    wrap.appendChild(c);
+  });
+
   root.appendChild(wrap);
 }
 
@@ -2372,444 +2345,714 @@ function renderReview(root){
 function renderCompete(root){
   const wrap = el("div","tabpage");
   wrap.appendChild(installBanner());
-  wrap.appendChild(el("div","section-title","🏆 Змагання сестер"));
-  const sorted = [...SISTER_IDS].map(id=>({id, stat:getStat(id), user:S.users[id]||{}}));
-  sorted.sort((a,b)=> (b.stat.points||0)-(a.stat.points||0));
-  sorted.forEach((it, i)=>{
+
+  const players = SISTER_IDS.map(id=>({
+    id,
+    user: S.users[id] || {},
+    stat: getStat(id)
+  }));
+  players.sort((a,b)=> (b.stat.points||0) - (a.stat.points||0));
+
+  const leader = players[0];
+  const maxPts = Math.max(1, ...players.map(p=> p.stat.points||0));
+
+  wrap.appendChild(el("div","section-title","🏆 Рейтинг сестер"));
+
+  const cards = el("div","lb-cards");
+  players.forEach((p, idx)=>{
+    const bg = p.user.bg || BACKGROUNDS[0];
     const card = el("div","lb-card");
-    card.style.backgroundImage = "linear-gradient(135deg, rgba(109,94,252,.6), rgba(255,107,203,.5))";
+    card.style.backgroundImage = bg.startsWith("linear-gradient") ? bg : `url("${bg}")`;
     card.innerHTML = `
-      ${i===0?'<div class="lb-crown">👑</div>':""}
+      ${idx===0?'<div class="lb-crown">👑</div>':""}
       <div class="lb-head">
-        <div class="avatar">${it.user.avatar?`<img src="${it.user.avatar}"/>`:esc((it.user.name||"?").charAt(0).toUpperCase())}</div>
+        <div class="avatar">${p.user.avatar?`<img src="${p.user.avatar}"/>`:(p.user.name||"?").charAt(0).toUpperCase()}</div>
         <div>
-          <div class="lb-name">${esc(it.user.name||it.id)}</div>
-          <div class="lb-sub">${getTitle(it.stat.xp||0)}</div>
+          <div class="lb-name">${esc(p.user.name||p.id)}</div>
+          <div class="lb-sub">${esc(getTitle(p.stat.xp||0))}</div>
         </div>
       </div>
-      <div class="lb-points">${it.stat.points||0} <small>балів</small></div>
-      <div class="progress-track"><div class="progress-fill" style="width:${Math.min(100,((it.stat.points||0)/1000)*100)}%"></div></div>
+      <div class="lb-points">${p.stat.points||0} <small>балів</small></div>
+      <div class="progress-track"><div class="progress-fill" style="width:${((p.stat.points||0)/maxPts)*100}%"></div></div>
       <div class="lb-stats">
-        <div class="lb-stat"><div class="v">${it.stat.quality||0}</div><div class="l">Якісно</div></div>
-        <div class="lb-stat"><div class="v">${it.stat.streak||0}</div><div class="l">Серія</div></div>
-        <div class="lb-stat"><div class="v">${it.stat.wins||0}</div><div class="l">Перемоги</div></div>
+        <div class="lb-stat"><div class="v">${p.stat.streak||0}</div><div class="l">Серія</div></div>
+        <div class="lb-stat"><div class="v">${p.stat.quality||0}</div><div class="l">Якісно</div></div>
+        <div class="lb-stat"><div class="v">${p.stat.wins||0}</div><div class="l">Перемоги</div></div>
       </div>
     `;
-    wrap.appendChild(card);
+    cards.appendChild(card);
   });
+  wrap.appendChild(cards);
+
+  // Стрічка подій
+  wrap.appendChild(el("div","section-title","📰 Стрічка подій"));
+  if(S.events.length===0) wrap.appendChild(el("div","empty","Подій поки немає"));
+  else S.events.slice(0,20).forEach(ev=>{
+    const item = el("div","feed-item");
+    item.innerHTML = `
+      <div class="fi-icon">${ev.icon||"•"}</div>
+      <div style="flex:1;">
+        <div class="fi-text">${esc(ev.text)}</div>
+        <div class="fi-time">${timeAgo(ev.ts)}</div>
+      </div>
+    `;
+    wrap.appendChild(item);
+  });
+
   root.appendChild(wrap);
 }
 
 /* ============================================================
-   Render: Wheel
+   Render: Shop
+   ============================================================ */
+function renderShop(root){
+  const wrap = el("div","tabpage");
+  wrap.appendChild(installBanner());
+
+  const st = getStat(S.currentId);
+  wrap.appendChild(el("div","balance-chip","💎 " + (st.points||0) + " балів"));
+
+  wrap.appendChild(el("div","section-title","🎁 Магазин призів"));
+  if(S.prizes.length===0){
+    wrap.appendChild(el("div","empty","Магазин порожній. Мама скоро додасть призи!"));
+  }else{
+    const grid = el("div","shop-grid");
+    S.prizes.forEach(p=>{
+      const card = el("div","prize-card");
+      card.innerHTML = `
+        <div class="prize-emoji">${p.emoji||"🎁"}</div>
+        <div class="prize-name">${esc(p.name)}</div>
+        <div class="prize-desc">${esc(p.desc||"")}</div>
+        <div class="prize-price">${p.price} балів</div>
+      `;
+      const btn = el("button","btn primary small", st.points >= p.price ? "🎁 Купити" : "Недостатньо балів");
+      btn.disabled = st.points < p.price;
+      btn.addEventListener("click", ()=> buyPrize(p));
+      card.appendChild(btn);
+      grid.appendChild(card);
+    });
+    wrap.appendChild(grid);
+  }
+
+  wrap.appendChild(el("div","section-title","🛍 Мої покупки"));
+  const mine = S.purchases.filter(p=> p.byId === S.currentId);
+  if(mine.length===0) wrap.appendChild(el("div","empty","Покупок поки немає"));
+  else mine.forEach(p=>{
+    const row = el("div","purchase-row");
+    row.innerHTML = `
+      <div class="pr-emoji">${p.emoji||"🎁"}</div>
+      <div class="pr-info">
+        <div class="pr-name">${esc(p.name)}</div>
+        <div class="pr-by">${timeAgo(p.ts)} · -${p.price} балів</div>
+      </div>
+    `;
+    wrap.appendChild(row);
+  });
+
+  root.appendChild(wrap);
+}
+
+async function buyPrize(p){
+  const st = getStat(S.currentId);
+  if((st.points||0) < p.price){ toast("Недостатньо балів"); return; }
+  try{
+    await setDoc(doc(db,"stats",S.currentId), { points: increment(-p.price) }, {merge:true});
+    await addDoc(collection(db,"purchases"), {
+      prizeId: p.id,
+      name: p.name,
+      emoji: p.emoji||"🎁",
+      price: p.price,
+      byId: S.currentId,
+      ts: nowMs()
+    });
+    await addEvent(`${esc(S.users[S.currentId].name)} купила приз "${esc(p.name)}" за ${p.price} балів`, "🛍");
+    sfxCoin();
+    launchConfetti();
+    toast("Приз придбано! 🎉");
+  }catch(e){ console.error(e); toast("Помилка покупки"); }
+}
+
+/* ============================================================
+   Render: Wheel page (SISTER) — оновлена логіка streak
    ============================================================ */
 function renderWheelPage(root){
   const wrap = el("div","tabpage");
   wrap.appendChild(installBanner());
-  wrap.appendChild(el("div","section-title","🎡 Колесо фортуни"));
-  const stat = getStat(S.currentId);
-  const free = (stat.wheelSpins||0) === 0;
-  const card = el("div","card");
-  card.style.textAlign = "center";
-  card.innerHTML = `
-    <div class="wheel-wrap">
-      <div class="wheel-stage">
-        <div class="wheel-pointer"></div>
-        <canvas id="wheelCanvas" width="320" height="320"></canvas>
-        <div class="wheel-center">Крути!</div>
+
+  const st = getStat(S.currentId);
+  const streak = st.streak || 0;
+  const canSpin = streak >= STREAK_TARGET;
+
+  wrap.appendChild(el("div","section-title","🎡 Колесо Фортуни"));
+
+  // Блок прогресу серії
+  const progressCard = el("div","card");
+  progressCard.innerHTML = `
+    <div style="display:flex; align-items:center; gap:12px; margin-bottom:8px;">
+      <div style="font-size:36px;">🔥</div>
+      <div style="flex:1;">
+        <div style="font-weight:800; font-size:20px;">Серія якісних завдань: ${streak} / ${STREAK_TARGET}</div>
+        <div style="font-size:12px; color:var(--muted);">Кожне «Якісно» додає +1 до серії. «Так собі» або «Погано» скидає серію.</div>
       </div>
-      <div class="wheel-counter">${free?"Безкоштовна спроба!":"Крутіння коштує 10 балів"}</div>
-      <button class="btn primary block" id="spinBtn">🎡 Крутити колесо</button>
+    </div>
+    <div class="goal-progress">
+      <div class="goal-fill" style="width:${Math.min(100,(streak/STREAK_TARGET)*100)}%"></div>
+    </div>
+    <div style="display:flex; justify-content:space-between; font-size:12px; font-weight:700; color:var(--muted);">
+      <span>${streak} виконано якісно підряд</span>
+      <span>${Math.max(0, STREAK_TARGET - streak)} до обертання</span>
     </div>
   `;
-  wrap.appendChild(card);
+  wrap.appendChild(progressCard);
+
+  // Колесо
+  const wheelWrap = el("div","wheel-wrap");
+  const stage = el("div","wheel-stage");
+  const canvas = el("canvas");
+  canvas.id = "wheelCanvas";
+  canvas.width = 640;
+  canvas.height = 640;
+  const pointer = el("div","wheel-pointer");
+  const center = el("div","wheel-center","SPIN");
+  stage.appendChild(canvas);
+  stage.appendChild(pointer);
+  stage.appendChild(center);
+  wheelWrap.appendChild(stage);
+
+  // Кнопка
+  const spinBtn = el("button","btn primary block");
+  spinBtn.style.maxWidth = "320px";
+  if(canSpin){
+    spinBtn.innerHTML = "🎡 Крутити колесо (безкоштовно)";
+    spinBtn.disabled = false;
+  }else{
+    spinBtn.innerHTML = `🔒 Потрібно ${STREAK_TARGET} якісних підряд (${streak}/${STREAK_TARGET})`;
+    spinBtn.disabled = true;
+  }
+  spinBtn.addEventListener("click", spinWheel);
+  wheelWrap.appendChild(spinBtn);
+
+  // Лічильник
+  const counter = el("div","wheel-counter");
+  counter.textContent = `Обертань: ${st.wheelSpins||0}`;
+  wheelWrap.appendChild(counter);
+
+  wrap.appendChild(wheelWrap);
   root.appendChild(wrap);
+
   // Малюємо колесо
-  setTimeout(()=> drawWheel(), 50);
-  $("#spinBtn").addEventListener("click", ()=> spinWheel());
+  drawWheel(canvas, S.wheelSectors);
 }
 
-function drawWheel(){
-  const canvas = $("#wheelCanvas");
-  if(!canvas) return;
+function drawWheel(canvas, sectors){
   const ctx = canvas.getContext("2d");
-  const w = canvas.width;
-  const h = canvas.height;
-  const cx = w/2, cy = h/2, r = Math.min(w,h)/2 - 6;
-  ctx.clearRect(0,0,w,h);
-  const sectors = S.wheelSectors.length ? S.wheelSectors : [
-    {text:"Ще раз"}, {text:"+10 балів"}, {text:"Солодощі"}, {text:"Обіймашки"}, {text:"Нічого"}, {text:"+5 балів"}
-  ];
+  const cx = canvas.width/2;
+  const cy = canvas.height/2;
+  const r = cx - 20;
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+
+  if(!sectors || sectors.length === 0){
+    // Порожнє колесо
+    ctx.beginPath();
+    ctx.arc(cx,cy,r,0,Math.PI*2);
+    ctx.fillStyle = "#2a2f55";
+    ctx.fill();
+    ctx.fillStyle = "#9aa0c7";
+    ctx.font = "bold 28px sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("Мама ще не додала сектори", cx, cy);
+    return;
+  }
+
+  const colors = ["#6d5efc","#ff6bcb","#2ee6a6","#ffcc4d","#ff5d73","#5ce1ff","#b06bff","#f7971e","#12b886","#ff8a3d"];
   const n = sectors.length;
-  const colors = ["#6d5efc","#ff6bcb","#2ee6a6","#ffcc4d","#ff5d73","#5ce1ff","#b06bff","#f7971e"];
+  const anglePer = (Math.PI*2)/n;
+
   for(let i=0;i<n;i++){
-    const a0 = (i/n)*Math.PI*2 - Math.PI/2;
-    const a1 = ((i+1)/n)*Math.PI*2 - Math.PI/2;
+    const start = i*anglePer;
+    const end = start + anglePer;
     ctx.beginPath();
     ctx.moveTo(cx,cy);
-    ctx.arc(cx,cy,r,a0,a1);
+    ctx.arc(cx,cy,r,start,end);
     ctx.closePath();
     ctx.fillStyle = colors[i%colors.length];
     ctx.fill();
-    ctx.strokeStyle = "rgba(255,255,255,.2)";
-    ctx.lineWidth = 2;
+    ctx.strokeStyle = "rgba(255,255,255,.15)";
+    ctx.lineWidth = 3;
     ctx.stroke();
-    // текст
+
+    // Текст
     ctx.save();
     ctx.translate(cx,cy);
-    ctx.rotate((a0+a1)/2);
+    ctx.rotate(start + anglePer/2);
     ctx.textAlign = "right";
     ctx.fillStyle = "#fff";
-    ctx.font = "bold 13px sans-serif";
-    ctx.fillText(sectors[i].text, r-16, 4);
+    ctx.font = "bold 26px sans-serif";
+    ctx.textBaseline = "middle";
+    const label = (sectors[i].text||"").slice(0,16);
+    ctx.fillText(label, r - 20, 0);
     ctx.restore();
   }
+
+  // Центр
+  ctx.beginPath();
+  ctx.arc(cx,cy,50,0,Math.PI*2);
+  ctx.fillStyle = "#181c3a";
+  ctx.fill();
+  ctx.strokeStyle = "rgba(255,255,255,.2)";
+  ctx.lineWidth = 4;
+  ctx.stroke();
 }
 
 function spinWheel(){
   if(S.wheelSpinning) return;
-  const stat = getStat(S.currentId);
-  const free = (stat.wheelSpins||0) === 0;
-  if(!free && (stat.points||0) < 10){ toast("Недостатньо балів для крутіння"); return; }
+  const st = getStat(S.currentId);
+  const streak = st.streak || 0;
+  if(streak < STREAK_TARGET){
+    toast(`Потрібно ${STREAK_TARGET} якісних завдань підряд`);
+    return;
+  }
+  if(!S.wheelSectors || S.wheelSectors.length === 0){
+    toast("Мама ще не налаштувала колесо");
+    return;
+  }
+
   S.wheelSpinning = true;
   const canvas = $("#wheelCanvas");
-  let angle = 0;
-  const target = Math.PI*2*5 + Math.random()*Math.PI*2;
-  const start = performance.now();
-  const dur = 3000;
-  function anim(now){
-    const t = Math.min(1, (now-start)/dur);
-    const eased = 1 - Math.pow(1-t, 3);
-    angle = target * eased;
-    canvas.style.transform = `rotate(${angle}rad)`;
-    if(Math.random()<0.1) sfxWheelTick();
+  if(!canvas){ S.wheelSpinning = false; return; }
+
+  const n = S.wheelSectors.length;
+  const anglePer = 360 / n;
+  const targetIndex = Math.floor(Math.random() * n);
+  const targetAngle = 360 * 5 + (360 - (targetIndex * anglePer + anglePer/2));
+
+  const startAngle = S.wheelAngle || 0;
+  const duration = 4200;
+  const startTime = performance.now();
+  let lastTick = 0;
+
+  function animate(time){
+    const t = Math.min(1, (time - startTime) / duration);
+    const ease = 1 - Math.pow(1 - t, 3);
+    const angle = startAngle + (targetAngle - startAngle) * ease;
+    canvas.style.transform = `rotate(${angle}deg)`;
+
+    // тік
+    if(time - lastTick > 80){
+      lastTick = time;
+      if(t < 0.98) sfxWheelTick();
+    }
+
     if(t < 1){
-      requestAnimationFrame(anim);
+      requestAnimationFrame(animate);
     }else{
-      finishSpin();
+      S.wheelAngle = targetAngle;
+      S.wheelSpinning = false;
+      onWheelResult(targetIndex);
     }
   }
-  requestAnimationFrame(anim);
-  (async ()=>{
-    if(!free) await spendPoints(S.currentId, 10);
-    await bumpStat(S.currentId, { wheelSpins: 1 });
-  })();
+  requestAnimationFrame(animate);
 }
 
-async function finishSpin(){
-  S.wheelSpinning = false;
-  const sectors = S.wheelSectors.length ? S.wheelSectors : [
-    {text:"Ще раз"}, {text:"+10 балів"}, {text:"Солодощі"}, {text:"Обіймашки"}, {text:"Нічого"}, {text:"+5 балів"}
-  ];
-  const prize = sectors[Math.floor(Math.random()*sectors.length)];
-  sfxCoin();
-  launchConfetti();
-  notifyUser("🎡","Колесо фортуни", prize.text);
-  toast("Твій приз: " + prize.text);
-  // Нарахування балів, якщо приз містить "+N балів"
-  const m = prize.text.match(/\+(\d+)/);
-  if(m){
-    const pts = parseInt(m[1],10);
-    await bumpStat(S.currentId, { points: pts, xp: pts });
-  }
-}
-
-/* ============================================================
-   Render: Admin shop settings
-   ============================================================ */
-function renderShopAdminFormAndList(){
-  const wrap = el("div","");
-  wrap.appendChild(el("div","section-title","Новий приз"));
-  const form = el("div","card");
-  form.innerHTML = `
-    <div class="field"><label>Емодзі</label><input id="npEmoji" type="text" value="🎁" maxlength="4"/></div>
-    <div class="field"><label>Назва</label><input id="npName" type="text" placeholder="Наприклад: Похід в кіно" maxlength="60"/></div>
-    <div class="field"><label>Опис</label><textarea id="npDesc" placeholder="Опис призу" maxlength="200"></textarea></div>
-    <div class="field"><label>Ціна (бали)</label><input id="npPrice" type="number" min="1" value="50"/></div>
-    <button class="btn primary block" id="npCreate">➕ Додати приз</button>
-  `;
-  wrap.appendChild(form);
-  form.querySelector("#npCreate").addEventListener("click", createPrize);
-
-  wrap.appendChild(el("div","section-title","Список призів"));
-  if(S.prizes.length === 0) wrap.appendChild(el("div","empty","Призів поки немає"));
-  else{
-    S.prizes.forEach(p=>{
-      const row = el("div","purchase-row");
-      row.innerHTML = `
-        <div class="pr-emoji">${esc(p.emoji||"🎁")}</div>
-        <div class="pr-info">
-          <div class="pr-name">${esc(p.name)}</div>
-          <div class="pr-by">${p.price} балів</div>
-        </div>
-      `;
-      const del = el("button","btn bad small","🗑");
-      del.addEventListener("click", ()=> deletePrize(p));
-      row.appendChild(del);
-      wrap.appendChild(row);
+async function onWheelResult(index){
+  const sector = S.wheelSectors[index];
+  if(!sector) return;
+  try{
+    // Оновлюємо статистику: +1 обертання, -5 серії
+    await setDoc(doc(db,"stats",S.currentId), { wheelSpins: increment(1) }, {merge:true});
+    await spendStreak(S.currentId, STREAK_TARGET); // streak - 5
+    
+    await addDoc(collection(db,"events"), {
+      text: `${esc(S.users[S.currentId].name)} крутила колесо Фортуни і виграла "${esc(sector.text)}"`,
+      icon: "🎡",
+      ts: nowMs(),
+      by: S.currentId
     });
+
+    // Сповіщення
+    notifyUser("🎉","Колесо Фортуни!", `Твій приз: ${sector.text}`);
+    sfxCoin();
+    launchConfetti();
+
+    // Показуємо модальне вікно з результатом
+    const back = el("div","modal-back");
+    const sheet = el("div","modal-sheet");
+    sheet.innerHTML = `
+      <div class="sheet-handle"></div>
+      <div style="text-align:center; padding:10px 0;">
+        <div style="font-size:64px; margin-bottom:10px;">🎉</div>
+        <h3 style="font-size:24px;">Вітаємо!</h3>
+        <p class="mh-sub" style="font-size:16px;">Ти виграла:</p>
+        <div style="font-size:22px; font-weight:900; background:linear-gradient(135deg,var(--accent),var(--accent2)); -webkit-background-clip:text; background-clip:text; color:transparent; margin:12px 0;">
+          ${esc(sector.text)}
+        </div>
+        <p style="font-size:13px; color:var(--muted);">Серію оновлено. Збери 5 якісних завдань знову!</p>
+        <button class="btn primary block" id="wheelOkBtn" style="margin-top:16px;">Супер! 🎉</button>
+      </div>
+    `;
+    sheet.querySelector("#wheelOkBtn").addEventListener("click", ()=>{
+      back.remove();
+      renderPage(); // оновлюємо сторінку, щоб побачити новий streak
+    });
+    back.appendChild(sheet);
+    document.body.appendChild(back);
+
+    toast(`🎉 Виграш: ${sector.text}`);
+  }catch(e){
+    console.error(e);
+    toast("Помилка збереження результату");
   }
-  return wrap;
-}
-
-async function createPrize(){
-  const emoji = $("#npEmoji").value.trim() || "🎁";
-  const name = $("#npName").value.trim();
-  const desc = $("#npDesc").value.trim();
-  const price = clamp(parseInt($("#npPrice").value||"50",10)||50, 1, 100000);
-  if(!name){ toast("Введи назву призу"); return; }
-  try{
-    await addDoc(collection(db,"prizes"), { emoji, name, desc, price, createdAt: nowMs() });
-    $("#npName").value=""; $("#npDesc").value=""; $("#npPrice").value="50"; $("#npEmoji").value="🎁";
-    toast("Приз додано");
-  }catch(e){ console.error(e); toast("Помилка"); }
-}
-
-async function deletePrize(p){
-  try{
-    await deleteDoc(doc(db,"prizes",p.id));
-    toast("Приз видалено");
-  }catch(e){ console.error(e); }
 }
 
 /* ============================================================
-   Render: Admin wheel settings
+   Admin: Wheel settings
    ============================================================ */
 function renderWheelAdminSettings(){
-  const wrap = el("div","");
-  wrap.appendChild(el("div","section-title","Сектори колеса"));
-  const form = el("div","card");
-  form.innerHTML = `
-    <div class="field"><label>Текст сектора</label><input id="wsText" type="text" placeholder="Наприклад: +20 балів" maxlength="30"/></div>
-    <button class="btn primary block" id="wsAdd">➕ Додати сектор</button>
-  `;
-  wrap.appendChild(form);
-  form.querySelector("#wsAdd").addEventListener("click", addWheelSector);
-
+  const wrap = el("div","card");
+  wrap.innerHTML = `<div class="section-title" style="margin-top:0;">🎡 Налаштування колеса</div>`;
+  
+  const list = el("div","");
   if(S.wheelSectors.length === 0){
-    wrap.appendChild(el("div","empty","Секторів поки немає. Додай хоча б один."));
+    list.appendChild(el("div","empty","Секторів поки немає. Додай перший!"));
   }else{
     S.wheelSectors.forEach(s=>{
       const row = el("div","wheel-sector-row");
       row.innerHTML = `<div class="ws-text">${esc(s.text)}</div>`;
-      const del = el("button","ws-del","✕");
-      del.addEventListener("click", ()=> deleteWheelSector(s));
+      const del = el("button","ws-del","×");
+      del.addEventListener("click", async ()=>{
+        await deleteDoc(doc(db,"wheelSectors",s.id));
+        toast("Сектор видалено");
+      });
       row.appendChild(del);
-      wrap.appendChild(row);
+      list.appendChild(row);
     });
   }
+  wrap.appendChild(list);
+
+  const inputRow = el("div","split-row");
+  inputRow.style.marginTop = "12px";
+  const input = el("input");
+  input.placeholder = "Текст сектора...";
+  input.maxLength = 30;
+  input.style.cssText = "flex:1; padding:12px 14px; border-radius:14px; background:var(--card2); color:var(--text); border:1px solid var(--border); font-size:14px;";
+  const addBtn = el("button","btn primary","➕ Додати");
+  addBtn.addEventListener("click", async ()=>{
+    const text = input.value.trim();
+    if(!text){ toast("Введи текст"); return; }
+    if(S.wheelSectors.length >= 12){ toast("Максимум 12 секторів"); return; }
+    await addDoc(collection(db,"wheelSectors"), {
+      text, createdAt: nowMs(), createdBy: S.currentId
+    });
+    input.value = "";
+    toast("Сектор додано");
+  });
+  inputRow.appendChild(input);
+  inputRow.appendChild(addBtn);
+  wrap.appendChild(inputRow);
+
   return wrap;
 }
 
-async function addWheelSector(){
-  const text = $("#wsText").value.trim();
-  if(!text){ toast("Введи текст сектора"); return; }
-  try{
-    await addDoc(collection(db,"wheelSectors"), { text, createdAt: nowMs() });
-    $("#wsText").value = "";
-    toast("Сектор додано");
-  }catch(e){ console.error(e); }
-}
+/* ============================================================
+   Admin: Shop settings
+   ============================================================ */
+function renderShopAdminFormAndList(){
+  const wrap = el("div","");
+  
+  // Форма додавання призу
+  const form = el("div","wish-form-card");
+  form.innerHTML = `<div class="wf-title">🎁 Новий приз</div>`;
+  const nameInput = el("input");
+  nameInput.placeholder = "Назва призу";
+  nameInput.maxLength = 40;
+  nameInput.style.cssText = "width:100%; padding:12px 14px; border-radius:14px; background:var(--card2); color:var(--text); border:1px solid var(--border); font-size:14px; margin-bottom:8px;";
+  const descInput = el("input");
+  descInput.placeholder = "Опис (необов'язково)";
+  descInput.maxLength = 80;
+  descInput.style.cssText = "width:100%; padding:12px 14px; border-radius:14px; background:var(--card2); color:var(--text); border:1px solid var(--border); font-size:14px; margin-bottom:8px;";
+  const priceInput = el("input");
+  priceInput.type = "number";
+  priceInput.min = "1";
+  priceInput.value = "50";
+  priceInput.placeholder = "Ціна в балах";
+  priceInput.style.cssText = "width:100%; padding:12px 14px; border-radius:14px; background:var(--card2); color:var(--text); border:1px solid var(--border); font-size:14px; margin-bottom:8px;";
+  const emojiRow = el("div","emoji-pick-row");
+  const emojis = ["🎁","🍦","🎮","🎬","🍕","👗","💅","🎧","📚","🧸","🚲","🎨"];
+  let selectedEmoji = "🎁";
+  emojis.forEach(em=>{
+    const b = el("button","emoji-pick" + (em===selectedEmoji?" selected":""), em);
+    b.addEventListener("click", ()=>{
+      selectedEmoji = em;
+      emojiRow.querySelectorAll(".emoji-pick").forEach(x=>x.classList.remove("selected"));
+      b.classList.add("selected");
+    });
+    emojiRow.appendChild(b);
+  });
+  const addBtn = el("button","btn primary block","➕ Додати приз");
+  addBtn.addEventListener("click", async ()=>{
+    const name = nameInput.value.trim();
+    const desc = descInput.value.trim();
+    const price = clamp(parseInt(priceInput.value||"50",10)||50, 1, 9999);
+    if(!name){ toast("Введи назву"); return; }
+    await addDoc(collection(db,"prizes"), {
+      emoji: selectedEmoji, name, desc, price,
+      createdBy: S.currentId, createdAt: nowMs()
+    });
+    nameInput.value = ""; descInput.value = ""; priceInput.value = "50";
+    toast("Приз додано");
+  });
+  form.appendChild(nameInput);
+  form.appendChild(descInput);
+  form.appendChild(priceInput);
+  form.appendChild(emojiRow);
+  form.appendChild(addBtn);
+  wrap.appendChild(form);
 
-async function deleteWheelSector(s){
-  try{
-    await deleteDoc(doc(db,"wheelSectors",s.id));
-    toast("Сектор видалено");
-  }catch(e){ console.error(e); }
+  // Список призів
+  wrap.appendChild(el("div","section-title","Існуючі призи"));
+  if(S.prizes.length===0) wrap.appendChild(el("div","empty","Призів поки немає"));
+  else S.prizes.forEach(p=>{
+    const row = el("div","purchase-row");
+    row.innerHTML = `
+      <div class="pr-emoji">${p.emoji||"🎁"}</div>
+      <div class="pr-info">
+        <div class="pr-name">${esc(p.name)}</div>
+        <div class="pr-by">${p.price} балів</div>
+      </div>
+    `;
+    const del = el("button","ws-del","×");
+    del.style.cssText = "background:rgba(255,93,115,.18); color:var(--bad); border-radius:10px; width:36px;height:36px;font-weight:800;";
+    del.addEventListener("click", async ()=>{
+      await deleteDoc(doc(db,"prizes",p.id));
+      toast("Приз видалено");
+    });
+    row.appendChild(del);
+    wrap.appendChild(row);
+  });
+
+  return wrap;
 }
 
 /* ============================================================
-   Render: Profile (with URL avatar/bg + update button)
+   Render: Profile
    ============================================================ */
 function renderProfile(root){
   const wrap = el("div","tabpage");
   wrap.appendChild(installBanner());
+
   const u = S.users[S.currentId] || {};
+  const st = getStat(S.currentId);
 
   // Hero
   const hero = el("div","profile-hero");
-  if(u.bg && !u.bg.startsWith("linear-gradient")){
-    hero.style.backgroundImage = `url("${u.bg}")`;
-  }else if(u.bg){
-    hero.style.backgroundImage = u.bg;
-  }
-  const ava = el("div","avatar");
-  if(u.avatar){ const img=el("img"); img.src=u.avatar; ava.appendChild(img); }
-  else ava.textContent = (u.name||"?").trim().charAt(0).toUpperCase();
-  hero.appendChild(ava);
-  hero.appendChild(el("h2",null,esc(u.name||"Профіль")));
-  hero.appendChild(el("p",null, u.age ? `${u.age} ${ageWord(u.age)}` : "Вік не вказано"));
-  hero.appendChild(el("span","title-tag", getTitle(getStat(S.currentId).xp||0)));
+  hero.style.backgroundImage = u.bg && u.bg.startsWith("linear-gradient") ? u.bg : `url("${u.bg||""}")`;
+  hero.innerHTML = `
+    <div class="avatar" style="width:88px;height:88px;font-size:32px;margin:0 auto 12px;">
+      ${u.avatar?`<img src="${u.avatar}"/>`:(u.name||"?").charAt(0).toUpperCase()}
+    </div>
+    <h2>${esc(u.name||"")}</h2>
+    <p>${u.age ? esc(u.age + " " + ageWord(u.age)) : ""}</p>
+    <div class="title-tag">${esc(getTitle(st.xp||0))}</div>
+  `;
   wrap.appendChild(hero);
 
-  // Theme picker
-  wrap.appendChild(el("div","section-title","🎨 Тема оформлення"));
+  // Статистика
+  const statsCard = el("div","card");
+  statsCard.innerHTML = `
+    <div style="display:flex; gap:12px; text-align:center;">
+      <div style="flex:1;"><div style="font-size:22px; font-weight:900;">${st.points||0}</div><div style="font-size:11px; color:var(--muted);">Балів</div></div>
+      <div style="flex:1;"><div style="font-size:22px; font-weight:900;">${st.streak||0}</div><div style="font-size:11px; color:var(--muted);">Серія</div></div>
+      <div style="flex:1;"><div style="font-size:22px; font-weight:900;">${st.quality||0}</div><div style="font-size:11px; color:var(--muted);">Якісно</div></div>
+    </div>
+  `;
+  wrap.appendChild(statsCard);
+
+  // Налаштування імені та віку
+  wrap.appendChild(el("div","section-title","Налаштування профілю"));
+  const form = el("div","card");
+  form.innerHTML = `
+    <div class="field"><label>Ім'я</label><input id="pName" type="text" value="${esc(u.name||"")}" maxlength="30"/></div>
+    <div class="field"><label>Вік</label><input id="pAge" type="number" min="0" max="99" value="${u.age||0}"/></div>
+    <button class="btn primary block" id="pSave">💾 Зберегти</button>
+  `;
+  wrap.appendChild(form);
+  form.querySelector("#pSave").addEventListener("click", async ()=>{
+    const name = form.querySelector("#pName").value.trim();
+    const age = clamp(parseInt(form.querySelector("#pAge").value||"0",10)||0, 0, 99);
+    if(!name){ toast("Введи ім'я"); return; }
+    await updateDoc(doc(db,"users",S.currentId), { name, age });
+    toast("Профіль оновлено");
+  });
+
+  // Тема
+  wrap.appendChild(el("div","section-title","Тема оформлення"));
   const themeCard = el("div","card");
   const themeGrid = el("div","theme-grid");
+  const curTheme = document.documentElement.getAttribute("data-theme") || "dark";
   THEMES.forEach(t=>{
-    const sw = el("button","theme-swatch"+(document.documentElement.getAttribute("data-theme")===t.id?" selected":""));
-    sw.innerHTML = `<span class="em">${t.em}</span><span>${t.name}</span>`;
-    sw.addEventListener("click", ()=>{
+    const b = el("button","theme-swatch"+(curTheme===t.id?" selected":""));
+    b.innerHTML = `<span class="em">${t.em}</span><span>${t.name}</span>`;
+    b.addEventListener("click", async ()=>{
       applyTheme(t.id);
-      sfxClick();
-      renderPage();
+      await updateDoc(doc(db,"users",S.currentId), { theme: t.id });
+      themeGrid.querySelectorAll(".theme-swatch").forEach(x=>x.classList.remove("selected"));
+      b.classList.add("selected");
+      toast("Тему змінено");
     });
-    themeGrid.appendChild(sw);
+    themeGrid.appendChild(b);
   });
   themeCard.appendChild(themeGrid);
   wrap.appendChild(themeCard);
 
-  // Profile settings
-  wrap.appendChild(el("div","section-title","⚙️ Налаштування профілю"));
-  const settings = el("div","card");
-  settings.innerHTML = `
-    <div class="field"><label>Ім'я</label><input id="pfName" type="text" value="${esc(u.name||"")}" maxlength="30"/></div>
-    <div class="field"><label>Вік</label><input id="pfAge" type="number" min="0" max="99" value="${u.age||0}"/></div>
-    <div class="field"><label>PIN (4 цифри)</label><input id="pfPin" type="text" inputmode="numeric" maxlength="4" value="${esc(u.pin||"0000")}"/></div>
-    <div class="field"><label>Посилання на аватарку (URL)</label>
-      <div style="display:flex;gap:8px;">
-        <input id="pfAvatar" type="url" placeholder="https://..." value="${esc(u.avatar||"")}" style="flex:1;"/>
-        <button class="btn ghost small" id="pfAvatarClear">✕</button>
-      </div>
-    </div>
-    <div class="field"><label>Посилання на заставку / фон (URL)</label>
-      <div style="display:flex;gap:8px;">
-        <input id="pfBg" type="url" placeholder="https://..." value="${esc((u.bg && !u.bg.startsWith("linear-gradient"))?u.bg:"")}" style="flex:1;"/>
-        <button class="btn ghost small" id="pfBgClear">✕</button>
-      </div>
-    </div>
-    <button class="btn primary block" id="pfSave">💾 Зберегти</button>
-  `;
-  settings.querySelector("#pfAvatarClear").addEventListener("click", ()=>{ settings.querySelector("#pfAvatar").value=""; });
-  settings.querySelector("#pfBgClear").addEventListener("click", ()=>{ settings.querySelector("#pfBg").value=""; });
-  settings.querySelector("#pfSave").addEventListener("click", ()=> saveProfile());
-  wrap.appendChild(settings);
+  // Фони
+  wrap.appendChild(el("div","section-title","Фон профілю"));
+  const bgCard = el("div","card");
+  const gallery = el("div","gallery");
+  BACKGROUNDS.forEach(bg=>{
+    const sw = el("button","bg-swatch"+(u.bg===bg?" selected":""));
+    sw.style.backgroundImage = bg.startsWith("linear-gradient") ? bg : `url("${bg}")`;
+    sw.addEventListener("click", async ()=>{
+      await updateDoc(doc(db,"users",S.currentId), { bg });
+      gallery.querySelectorAll(".bg-swatch").forEach(x=>x.classList.remove("selected"));
+      sw.classList.add("selected");
+      applyBackground(bg);
+      toast("Фон змінено");
+    });
+    gallery.appendChild(sw);
+  });
+  bgCard.appendChild(gallery);
+  wrap.appendChild(bgCard);
 
-  // Update app button
-  wrap.appendChild(el("div","section-title","🔄 Оновлення"));
-  const updCard = el("div","card");
-  const updBtn = el("button","btn primary block","🔄 Оновити додаток");
-  updBtn.addEventListener("click", ()=> softUpdate());
-  updCard.appendChild(updBtn);
-  const verText = el("div","goal-sub","Версія: " + (localStorage.getItem('app_version')||APP_VERSION));
-  verText.style.marginTop = "8px";
-  updCard.appendChild(verText);
-  wrap.appendChild(updCard);
+  // Аватар
+  wrap.appendChild(el("div","section-title","Аватар"));
+  const avCard = el("div","card");
+  const avInput = el("input");
+  avInput.type = "url";
+  avInput.placeholder = "URL зображення";
+  avInput.value = u.avatar || "";
+  avInput.style.cssText = "width:100%; padding:12px 14px; border-radius:14px; background:var(--card2); color:var(--text); border:1px solid var(--border); font-size:14px; margin-bottom:8px;";
+  const avBtn = el("button","btn primary block","Зберегти аватар");
+  avBtn.addEventListener("click", async ()=>{
+    const url = avInput.value.trim();
+    await updateDoc(doc(db,"users",S.currentId), { avatar: url });
+    toast("Аватар оновлено");
+  });
+  avCard.appendChild(avInput);
+  avCard.appendChild(avBtn);
+  wrap.appendChild(avCard);
 
-  // Logout
-  const logoutCard = el("div","card");
-  const logoutBtn = el("button","btn bad block","🚪 Вийти / Змінити профіль");
-  logoutBtn.addEventListener("click", ()=>{ logout(); });
-  logoutCard.appendChild(logoutBtn);
-  wrap.appendChild(logoutCard);
+  // Сповіщення
+  const notifBtn = el("button","notify-btn" + (S.notifPerm==="granted"?" granted":""), 
+    `<span class="nb-em">${S.notifPerm==="granted"?"🔔":"🔕"}</span> ${S.notifPerm==="granted"?"Сповіщення увімкнено":"Увімкнути сповіщення"}`);
+  notifBtn.addEventListener("click", requestNotifPermission);
+  wrap.appendChild(notifBtn);
 
   root.appendChild(wrap);
 }
 
-async function saveProfile(){
-  const name = $("#pfName").value.trim();
-  const age = parseInt($("#pfAge").value||"0",10)||0;
-  const pin = ($("#pfPin").value||"").trim();
-  const avatar = $("#pfAvatar").value.trim();
-  const bg = $("#pfBg").value.trim();
-  if(!name){ toast("Введи ім'я"); return; }
-  if(pin.length !== 4 || !/^\d{4}$/.test(pin)){ toast("PIN має бути 4 цифри"); return; }
-  try{
-    await setDoc(doc(db,"users",S.currentId), {
-      name, age, pin, avatar, bg: bg || S.users[S.currentId].bg
-    }, {merge:true});
-    await addEvent(`${esc(name)} оновила свій профіль`, "⚙️");
-    toast("Профіль збережено");
-    renderPage();
-  }catch(e){ console.error(e); toast("Помилка збереження"); }
-}
-
 /* ============================================================
-   Update app (soft)
-   ============================================================ */
-function softUpdate(){
-  if (typeof caches !== 'undefined') {
-    caches.keys().then(keys => Promise.all(keys.map(k => caches.delete(k)))).catch(()=>{});
-  }
-  localStorage.setItem('app_version', APP_VERSION);
-  toast("Оновлюємо додаток...");
-  setTimeout(()=> window.location.reload(), 400);
-}
-
-/* ============================================================
-   Install banner + PWA
-   ============================================================ */
-let deferredPrompt = null;
-function installBanner(){
-  // Показуємо лише якщо можна встановити або на iOS
-  const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
-  const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone;
-  if(isStandalone) return el("div","");
-  if(isIOS){
-    const b = el("div","install-banner");
-    b.innerHTML = `
-      <div class="ib-icon">📲</div>
-      <div class="ib-text"><b>Встановити на iPhone</b>Натисни «Поділитися» → «На екран Домівки»</div>
-      <button class="icon-btn" id="ibClose">✕</button>
-    `;
-    b.querySelector("#ibClose").addEventListener("click", ()=> b.remove());
-    return b;
-  }
-  if(deferredPrompt){
-    const b = el("div","install-banner");
-    b.innerHTML = `
-      <div class="ib-icon">📲</div>
-      <div class="ib-text"><b>Встановити додаток</b>Швидкий доступ з головного екрану</div>
-    `;
-    const btn = el("button","btn primary small","Встановити");
-    btn.addEventListener("click", async ()=>{
-      if(!deferredPrompt) return;
-      deferredPrompt.prompt();
-      await deferredPrompt.userChoice;
-      deferredPrompt = null;
-      b.remove();
-    });
-    b.appendChild(btn);
-    return b;
-  }
-  return el("div","");
-}
-window.addEventListener('beforeinstallprompt', (e)=>{
-  e.preventDefault();
-  deferredPrompt = e;
-  const top = document.getElementById('installBtnTop');
-  if(top) top.style.display = 'flex';
-});
-
-/* ============================================================
-   Helpers: timeAgo
+   Utility: timeAgo
    ============================================================ */
 function timeAgo(ts){
   if(!ts) return "";
-  const diff = Math.floor((nowMs()-ts)/1000);
-  if(diff<60) return "щойно";
-  if(diff<3600) return Math.floor(diff/60)+" хв тому";
-  if(diff<86400) return Math.floor(diff/3600)+" год тому";
-  return Math.floor(diff/86400)+" дн тому";
+  const diff = Math.floor((nowMs() - ts)/1000);
+  if(diff < 60) return "щойно";
+  if(diff < 3600) return `${Math.floor(diff/60)} хв тому`;
+  if(diff < 86400) return `${Math.floor(diff/3600)} год тому`;
+  if(diff < 604800) return `${Math.floor(diff/86400)} дн тому`;
+  return new Date(ts).toLocaleDateString("uk-UA");
 }
 
 /* ============================================================
-   Top bar buttons
+   Install banner
    ============================================================ */
-$("#soundBtn").addEventListener("click", ()=>{
-  S.soundOn = !S.soundOn;
-  saveSound(S.soundOn);
-  renderTopBar();
-  if(S.soundOn) sfxClick();
+let deferredPrompt = null;
+window.addEventListener("beforeinstallprompt", e=>{
+  e.preventDefault();
+  deferredPrompt = e;
+  const btn = $("#installBtnTop");
+  if(btn) btn.style.display = "flex";
 });
-$("#bellBtn").addEventListener("click", ()=>{ requestNotifPermission(); });
-$("#logoutBtn").addEventListener("click", ()=>{ logout(); });
-$("#fnClose").addEventListener("click", ()=> $("#floatNotif").classList.remove("show"));
+
+function installBanner(){
+  const banner = el("div","install-banner");
+  banner.innerHTML = `
+    <div class="ib-icon">📲</div>
+    <div class="ib-text"><b>Встанови додаток</b> на головний екран для швидкого доступу</div>
+    <button class="btn primary small" id="installNow">Встановити</button>
+  `;
+  banner.querySelector("#installNow").addEventListener("click", ()=>{
+    if(deferredPrompt){
+      deferredPrompt.prompt();
+      deferredPrompt.userChoice.then(()=>{ deferredPrompt = null; });
+    }else{
+      // iOS hint
+      const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
+      if(isIOS){
+        showIOSHint();
+      }else{
+        toast("Відкрий меню браузера → Додати на головний екран");
+      }
+    }
+  });
+  return banner;
+}
+
+function showIOSHint(){
+  const hint = el("div","ios-hint");
+  hint.innerHTML = `
+    <div class="ios-hint-card">
+      <div class="share-icon">📤</div>
+      <h3>Встановлення на iPhone</h3>
+      <p>Натисни кнопку «Поділитися» в Safari, потім вибери «На екран "Домой"».</p>
+      <div class="arrow">⬇️</div>
+      <button class="btn primary block">Зрозуміло</button>
+    </div>
+  `;
+  hint.querySelector("button").addEventListener("click", ()=> hint.remove());
+  hint.addEventListener("click", e=>{ if(e.target===hint) hint.remove(); });
+  document.body.appendChild(hint);
+}
 
 /* ============================================================
-   Start
+   Init
    ============================================================ */
-startListeners();
+function init(){
+  startListeners();
+
+  $("#logoutBtn").addEventListener("click", ()=>{
+    if(confirm("Вийти з профілю?")) logout();
+  });
+
+  $("#soundBtn").addEventListener("click", ()=>{
+    S.soundOn = !S.soundOn;
+    saveSound(S.soundOn);
+    renderTopBar();
+    toast(S.soundOn ? "Звук увімкнено" : "Звук вимкнено");
+    if(S.soundOn) sfxClick();
+  });
+
+  $("#bellBtn").addEventListener("click", requestNotifPermission);
+  $("#fnClose").addEventListener("click", ()=> $("#floatNotif").classList.remove("show"));
+
+  // Ховаємо splash через 2.5с, якщо ще не сховано
+  setTimeout(()=>{
+    const splash = $("#splash");
+    if(!splash.classList.contains("hidden") && !S.currentId){
+      splash.classList.add("fade");
+      setTimeout(()=> splash.classList.add("hidden"), 400);
+    }
+  }, 2500);
+}
+
+if(document.readyState === "loading"){
+  document.addEventListener("DOMContentLoaded", init);
+}else{
+  init();
+}
+
+window.__S = S;
 </script>
 </body>
 </html>
