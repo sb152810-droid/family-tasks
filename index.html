@@ -532,6 +532,223 @@
     .content, #loginScreen{max-width:520px; margin:0 auto; width:100%;}
     .bottomnav{max-width:520px; left:50%; transform:translateX(-50%);}
   }
+
+  /* ============================================================
+     NEW FEATURES STYLES (added in the same visual language)
+     ============================================================ */
+
+  /* --- Status bar (mood tracker) --- */
+  .status-bar{
+    display:flex; gap:8px; margin-bottom:14px; flex-wrap:wrap;
+  }
+  .status-chip{
+    flex:1; min-width:110px;
+    display:flex; align-items:center; gap:8px;
+    background:var(--card); border:1px solid var(--border);
+    border-radius:16px; padding:10px 12px;
+    box-shadow:var(--shadow);
+  }
+  .status-chip .sc-ava{
+    width:34px;height:34px;border-radius:50%;flex-shrink:0;
+    background:linear-gradient(135deg,var(--accent),var(--accent2));
+    display:flex;align-items:center;justify-content:center;
+    font-weight:800;font-size:14px;color:#fff;overflow:hidden;
+    background-size:cover;background-position:center;
+  }
+  .status-chip .sc-ava img{width:100%;height:100%;object-fit:cover;}
+  .status-chip .sc-body{min-width:0;flex:1;}
+  .status-chip .sc-name{font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .status-chip .sc-mood{font-size:16px;line-height:1;}
+  .status-chip .sc-text{font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+
+  .mood-picker{
+    display:flex; gap:8px; flex-wrap:wrap; margin-top:8px;
+  }
+  .mood-btn{
+    flex:1; min-width:64px;
+    background:var(--card2); border:2px solid var(--border);
+    border-radius:16px; padding:10px 6px;
+    display:flex; flex-direction:column; align-items:center; gap:4px;
+    font-size:11px; font-weight:700; color:var(--text);
+    transition:transform .12s, border-color .2s;
+  }
+  .mood-btn:active{transform:scale(.94);}
+  .mood-btn.selected{border-color:var(--accent); box-shadow:0 0 0 2px rgba(109,94,252,.3);}
+  .mood-btn .mb-em{font-size:24px;}
+
+  /* --- Remind button (sisters) --- */
+  .remind-fab{
+    width:100%; margin-bottom:14px;
+    padding:16px;
+    background:linear-gradient(135deg,var(--accent2),var(--accent));
+    color:#fff; border-radius:var(--radius);
+    font-weight:800; font-size:15px;
+    display:flex; align-items:center; justify-content:center; gap:8px;
+    box-shadow:0 12px 34px rgba(255,107,203,.35);
+    animation:slideUp .3s ease;
+  }
+  .remind-fab:active{transform:scale(.97);}
+
+  /* --- Messages (mom view) --- */
+  .msg-row{
+    display:flex; gap:10px; align-items:flex-start;
+    background:var(--card); border:1px solid var(--border);
+    border-left:3px solid var(--accent2);
+    border-radius:16px; padding:12px; margin-bottom:8px;
+  }
+  .msg-row.unread{border-left-color:var(--bad); background:var(--card2);}
+  .msg-row .m-ava{
+    width:36px;height:36px;border-radius:50%;flex-shrink:0;
+    background:linear-gradient(135deg,var(--accent),var(--accent2));
+    display:flex;align-items:center;justify-content:center;
+    font-weight:800;font-size:14px;color:#fff;overflow:hidden;
+  }
+  .msg-row .m-ava img{width:100%;height:100%;object-fit:cover;}
+  .msg-row .m-body{flex:1;min-width:0;}
+  .msg-row .m-from{font-size:12px;font-weight:800;}
+  .msg-row .m-text{font-size:13px;line-height:1.4;margin-top:2px;word-break:break-word;}
+  .msg-row .m-time{font-size:11px;color:var(--muted);margin-top:3px;}
+  .msg-row .m-check{
+    font-size:11px;color:var(--good);font-weight:800;
+  }
+
+  .quick-phrase{
+    display:block; width:100%; text-align:left;
+    background:var(--card2); border:1px solid var(--border);
+    color:var(--text); border-radius:14px; padding:12px 14px;
+    font-size:14px; margin-bottom:8px; transition:transform .1s,border-color .2s;
+  }
+  .quick-phrase:active{transform:scale(.98);border-color:var(--accent);}
+
+  /* --- Shared goal (savings) --- */
+  .goal-card{
+    background:var(--card); border:1px solid var(--border);
+    border-radius:var(--radius); padding:16px; margin-bottom:12px;
+    box-shadow:var(--shadow); position:relative; overflow:hidden;
+  }
+  .goal-card.done{
+    border-color:var(--good);
+    box-shadow:0 0 0 1px rgba(46,230,166,.4), var(--shadow);
+  }
+  .goal-head{display:flex; align-items:center; gap:10px; margin-bottom:10px;}
+  .goal-emoji{font-size:30px;}
+  .goal-title{flex:1;font-weight:800;font-size:15px;}
+  .goal-sub{font-size:12px;color:var(--muted);}
+  .goal-progress{
+    height:14px; border-radius:8px; overflow:hidden;
+    background:rgba(128,128,128,.15); margin:10px 0 6px; position:relative;
+  }
+  .goal-fill{
+    height:100%; border-radius:8px;
+    background:linear-gradient(90deg,var(--accent),var(--accent2));
+    transition:width .5s cubic-bezier(.4,0,.2,1);
+  }
+  .goal-nums{
+    display:flex; justify-content:space-between;
+    font-size:12px; font-weight:700; color:var(--muted); margin-bottom:10px;
+  }
+  .goal-done-tag{
+    display:inline-block; font-size:12px; font-weight:800;
+    background:rgba(46,230,166,.18); color:var(--good);
+    padding:5px 12px; border-radius:20px; margin-bottom:10px;
+  }
+
+  /* --- Wheel of Fortune --- */
+  .wheel-wrap{
+    display:flex; flex-direction:column; align-items:center; gap:14px;
+    padding:6px 0 4px;
+  }
+  .wheel-stage{
+    position:relative; width:min(82vw, 320px); aspect-ratio:1;
+    display:flex; align-items:center; justify-content:center;
+  }
+  #wheelCanvas{
+    width:100%; height:100%; display:block;
+    filter:drop-shadow(0 12px 34px rgba(0,0,0,.45));
+    transition:transform .1s linear;
+  }
+  .wheel-pointer{
+    position:absolute; top:-6px; left:50%; transform:translateX(-50%);
+    width:0;height:0;
+    border-left:14px solid transparent; border-right:14px solid transparent;
+    border-top:24px solid var(--accent2);
+    filter:drop-shadow(0 3px 8px rgba(0,0,0,.4));
+    z-index:2;
+  }
+  .wheel-center{
+    position:absolute; top:50%; left:50%; transform:translate(-50%,-50%);
+    width:64px;height:64px;border-radius:50%;
+    background:var(--card); border:3px solid var(--border);
+    display:flex;align-items:center;justify-content:center;
+    font-weight:900; font-size:12px; color:var(--text);
+    box-shadow:var(--shadow); z-index:1; text-align:center; padding:4px;
+    line-height:1.1;
+  }
+  .wheel-sector-row{
+    display:flex; gap:8px; align-items:center;
+    background:var(--card2); border:1px solid var(--border);
+    border-radius:12px; padding:8px 10px; margin-bottom:6px;
+  }
+  .wheel-sector-row .ws-text{flex:1;font-size:14px;font-weight:600;word-break:break-word;}
+  .wheel-sector-row .ws-del{
+    background:rgba(255,93,115,.18); color:var(--bad);
+    border-radius:10px; width:32px;height:32px;font-weight:800;
+    display:flex;align-items:center;justify-content:center;
+  }
+  .wheel-counter{
+    font-size:13px; font-weight:700; color:var(--muted);
+    text-align:center; padding:6px 0;
+  }
+  .wheel-free-tag{
+    display:inline-block; font-size:12px; font-weight:800;
+    background:linear-gradient(135deg,var(--accent),var(--accent2));
+    color:#fff; padding:6px 14px; border-radius:20px;
+    animation:pulse 1.6s infinite;
+  }
+
+  /* --- Notification permission button --- */
+  .notify-btn{
+    display:flex; align-items:center; gap:8px;
+    background:var(--card); border:1px solid var(--border);
+    color:var(--text); border-radius:14px; padding:10px 14px;
+    font-size:13px; font-weight:700; margin-bottom:12px; width:100%;
+    box-shadow:var(--shadow);
+  }
+  .notify-btn.granted{color:var(--good); border-color:rgba(46,230,166,.35);}
+  .notify-btn .nb-em{font-size:18px;}
+
+  /* In-app floating notification */
+  .float-notif{
+    position:fixed; left:50%; top:calc(14px + var(--safe-top));
+    transform:translateX(-50%) translateY(-140%);
+    z-index:700; width:min(92vw, 460px);
+    background:var(--card); border:1px solid var(--accent);
+    border-radius:18px; padding:12px 14px;
+    box-shadow:0 18px 50px rgba(0,0,0,.5);
+    display:flex; gap:10px; align-items:flex-start;
+    transition:transform .4s cubic-bezier(.32,.72,0,1), opacity .3s;
+    opacity:0;
+  }
+  .float-notif.show{transform:translateX(-50%) translateY(0); opacity:1;}
+  .float-notif .fn-em{font-size:24px;flex-shrink:0;}
+  .float-notif .fn-body{flex:1;min-width:0;}
+  .float-notif .fn-title{font-weight:800;font-size:14px;margin:0 0 2px;}
+  .float-notif .fn-text{font-size:13px;color:var(--muted);line-height:1.35;margin:0;}
+  .float-notif .fn-close{
+    background:transparent;color:var(--muted);font-size:18px;font-weight:800;
+    width:26px;height:26px;display:flex;align-items:center;justify-content:center;
+    border-radius:8px;flex-shrink:0;
+  }
+
+  /* Admin sub-tabs for wheel/msg settings */
+  .subtabs{display:flex; gap:8px; margin-bottom:12px;}
+  .subtab{
+    flex:1; background:var(--card2); color:var(--muted);
+    border:1px solid var(--border); border-radius:14px;
+    padding:10px 8px; font-size:12px; font-weight:800; text-align:center;
+    transition:background .2s,color .2s,border-color .2s;
+  }
+  .subtab.active{background:var(--card);color:var(--text);border-color:var(--accent);box-shadow:0 0 0 1px rgba(109,94,252,.3);}
 </style>
 </head>
 <body>
@@ -578,6 +795,9 @@
         </div>
       </div>
       <div style="display:flex; gap:8px;">
+        <button class="icon-btn" id="bellBtn" title="Сповіщення">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+        </button>
         <button class="icon-btn" id="soundBtn" title="Звук">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/></svg>
         </button>
@@ -598,9 +818,17 @@
   </div>
 </div>
 
-<!-- Toast & Confetti -->
+<!-- Toast & Confetti & Float notification -->
 <div class="toast" id="toast"></div>
 <canvas id="confettiCanvas"></canvas>
+<div class="float-notif" id="floatNotif">
+  <div class="fn-em" id="fnEm">🔔</div>
+  <div class="fn-body">
+    <p class="fn-title" id="fnTitle">Сповіщення</p>
+    <p class="fn-text" id="fnText"></p>
+  </div>
+  <button class="fn-close" id="fnClose">✕</button>
+</div>
 
 <script type="module">
 /* ============================================================
@@ -620,7 +848,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/fireba
 import {
   getFirestore, collection, doc, onSnapshot, setDoc, updateDoc, deleteDoc,
   addDoc, getDocs, query, orderBy, limit, serverTimestamp, getDoc,
-  increment
+  increment, where
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const app = initializeApp(firebaseConfig);
@@ -664,6 +892,25 @@ const THEMES = [
   { id: "winter", name: "Зима",    em: "❄️" }
 ];
 
+const MOODS = [
+  { em:"😄", label:"Супер",         id:"happy"   },
+  { em:"😴", label:"Сонна",         id:"sleepy"  },
+  { em:"🤯", label:"Втомилася",     id:"tired"   },
+  { em:"🔥", label:"На енергії",    id:"energy"  },
+  { em:"🥺", label:"Хочу обіймашок",id:"hugs"    }
+];
+
+const QUICK_PHRASES = [
+  "Мам, я все зробила, перевір будь ласка!",
+  "Потрібна твоя підказка по завданню",
+  "Я вже скоро закінчу, дай ще трохи часу",
+  "Дякую за завдання! Все супер ❤️",
+  "Мам, можна я перероблю пізніше?",
+  "Подивись, будь ласка, мою роботу"
+];
+
+const STREAK_TARGET = 5;
+
 /* ---------- State ---------- */
 const S = {
   users: {},
@@ -672,11 +919,25 @@ const S = {
   stats: {},
   prizes: [],
   purchases: [],
+  messages: [],
+  wheelSectors: [],
+  statuses: {},
   currentId: null,
   tab: "mine",
-  loaded: { users:false, tasks:false, events:false, stats:false, prizes:false, purchases:false },
+  adminSubtab: "tasks",
+  loaded: {
+    users:false, tasks:false, events:false, stats:false,
+    prizes:false, purchases:false, messages:false,
+    wheelSectors:false, statuses:false
+  },
   unsubs: [],
-  soundOn: true
+  soundOn: true,
+  notifPerm: (typeof Notification !== "undefined") ? Notification.permission : "denied",
+  seenMsgIds: new Set(),
+  seenNotifIds: new Set(),
+  wheelSpinning: false,
+  wheelAngle: 0,
+  floatTimer: null
 };
 
 /* ---------- Helpers ---------- */
@@ -718,6 +979,7 @@ function defaultUser(p){
 const LS_KEY = "familyTracker.currentUser";
 const LS_SOUND = "familyTracker.soundOn";
 const LS_THEME = "familyTracker.theme";
+const LS_NOTIF = "familyTracker.notifSeen";
 function saveLogin(id){ try{ localStorage.setItem(LS_KEY, id); }catch(e){} }
 function loadLogin(){ try{ return localStorage.getItem(LS_KEY); }catch(e){ return null; } }
 function clearLogin(){ try{ localStorage.removeItem(LS_KEY); }catch(e){} }
@@ -725,6 +987,8 @@ function loadSound(){ try{ const v=localStorage.getItem(LS_SOUND); return v===nu
 function saveSound(v){ try{ localStorage.setItem(LS_SOUND, v?"1":"0"); }catch(e){} }
 function loadTheme(){ try{ return localStorage.getItem(LS_THEME)||"dark"; }catch(e){ return "dark"; } }
 function saveTheme(id){ try{ localStorage.setItem(LS_THEME, id); }catch(e){} }
+function loadSeenIds(){ try{ const raw=localStorage.getItem(LS_NOTIF); return raw?JSON.parse(raw):[]; }catch(e){ return []; } }
+function saveSeenIds(){ try{ localStorage.setItem(LS_NOTIF, JSON.stringify([...S.seenNotifIds].slice(-200))); }catch(e){} }
 
 function applyTheme(id){
   document.documentElement.setAttribute("data-theme", id);
@@ -732,6 +996,7 @@ function applyTheme(id){
 }
 applyTheme(loadTheme());
 S.soundOn = loadSound();
+loadSeenIds().forEach(id => S.seenNotifIds.add(id));
 
 /* ---------- Sound (Web Audio API) ---------- */
 let audioCtx = null;
@@ -771,6 +1036,35 @@ function sfxNotify(){
 function sfxSad(){
   tone(440, 0, 0.18, "sawtooth", 0.08, 220);
   tone(220, 0.16, 0.28, "sine", 0.1, 160);
+}
+/* Pleasant bell for notifications (distinct from others) */
+function sfxBell(){
+  if(!S.soundOn) return;
+  const ctx = ac(); if(!ctx) return;
+  // Two-tone chime with harmonics
+  const play = (freq, start, dur, vol) => {
+    const o1 = ctx.createOscillator();
+    const o2 = ctx.createOscillator();
+    const g = ctx.createGain();
+    o1.type = "sine"; o2.type = "sine";
+    o1.frequency.setValueAtTime(freq, ctx.currentTime + start);
+    o2.frequency.setValueAtTime(freq * 2.01, ctx.currentTime + start);
+    g.gain.setValueAtTime(0.0001, ctx.currentTime + start);
+    g.gain.exponentialRampToValueAtTime(vol, ctx.currentTime + start + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + start + dur);
+    o1.connect(g); o2.connect(g); g.connect(ctx.destination);
+    o1.start(ctx.currentTime + start);
+    o2.start(ctx.currentTime + start);
+    o1.stop(ctx.currentTime + start + dur + 0.05);
+    o2.stop(ctx.currentTime + start + dur + 0.05);
+  };
+  play(1046.5, 0,    0.30, 0.10); // C6
+  play(1318.5, 0.14, 0.38, 0.09); // E6
+  play(1567.98,0.30, 0.55, 0.08); // G6
+}
+/* Wheel tick sound */
+function sfxWheelTick(){
+  tone(1700 + Math.random()*300, 0, 0.02, "square", 0.035);
 }
 
 /* ---------- Confetti (Canvas) ---------- */
@@ -832,6 +1126,65 @@ function confStep(){
   }
 }
 
+/* ---------- In-app float notification ---------- */
+function showFloatNotif(emoji, title, text){
+  const box = $("#floatNotif");
+  $("#fnEm").textContent = emoji || "🔔";
+  $("#fnTitle").textContent = title || "Сповіщення";
+  $("#fnText").textContent = text || "";
+  box.classList.add("show");
+  sfxBell();
+  clearTimeout(S.floatTimer);
+  S.floatTimer = setTimeout(()=> box.classList.remove("show"), 6000);
+}
+
+/* ---------- System notification ---------- */
+function requestNotifPermission(){
+  if(typeof Notification === "undefined"){
+    toast("Браузер не підтримує сповіщення");
+    return;
+  }
+  if(Notification.permission === "granted"){
+    S.notifPerm = "granted";
+    toast("Сповіщення вже дозволені ✅");
+    return;
+  }
+  if(Notification.permission === "denied"){
+    toast("Дозвіл заблоковано в налаштуваннях браузера");
+    return;
+  }
+  Notification.requestPermission().then(p=>{
+    S.notifPerm = p;
+    if(p === "granted"){
+      toast("Сповіщення увімкнено 🔔");
+      showFloatNotif("🔔","Сповіщення увімкнено","Тепер ти не пропустиш важливі події");
+      renderTopBar();
+    }else{
+      toast("Сповіщення вимкнено");
+      renderTopBar();
+    }
+  });
+}
+
+function systemNotify(title, body){
+  if(typeof Notification === "undefined") return;
+  if(Notification.permission !== "granted") return;
+  try{
+    const n = new Notification(title, {
+      body,
+      tag: "familyTracker-" + Math.random().toString(36).slice(2,8),
+      silent: true
+    });
+    n.onclick = () => { window.focus(); n.close(); };
+  }catch(e){ /* ignore */ }
+}
+
+/* Generic notify: in-app + system + sound */
+function notifyUser(emoji, title, text){
+  showFloatNotif(emoji, title, text);
+  systemNotify(title, text);
+}
+
 /* ---------- Firestore sync ---------- */
 function startListeners(){
   const usersUnsub = onSnapshot(collection(db,"users"), snap=>{
@@ -857,6 +1210,8 @@ function startListeners(){
     const arr=[];
     snap.forEach(d=> arr.push({id:d.id, ...d.data()}));
     arr.sort((a,b)=> (b.createdAt||0)-(a.createdAt||0));
+    // Detect new task for me
+    detectNewTasks(arr);
     S.tasks = arr;
     S.loaded.tasks = true;
     afterData();
@@ -895,13 +1250,93 @@ function startListeners(){
     afterData();
   }, err=>{ console.error("purchases",err); });
 
-  S.unsubs = [usersUnsub,tasksUnsub,eventsUnsub,statsUnsub,prizesUnsub,purchasesUnsub];
+  /* Messages: reminders from sisters */
+  const messagesUnsub = onSnapshot(query(collection(db,"messages"), orderBy("ts","desc"), limit(80)), snap=>{
+    const arr=[];
+    snap.forEach(d=> arr.push({id:d.id, ...d.data()}));
+    detectNewMessages(arr);
+    S.messages = arr;
+    S.loaded.messages = true;
+    afterData();
+  }, err=>{ console.error("messages",err); });
+
+  /* Wheel sectors (admin-configured) */
+  const wheelUnsub = onSnapshot(query(collection(db,"wheelSectors"), orderBy("createdAt","asc"), limit(40)), snap=>{
+    const arr=[];
+    snap.forEach(d=> arr.push({id:d.id, ...d.data()}));
+    S.wheelSectors = arr;
+    S.loaded.wheelSectors = true;
+    afterData();
+  }, err=>{ console.error("wheelSectors",err); });
+
+  /* Statuses (mood + text) */
+  const statusesUnsub = onSnapshot(collection(db,"statuses"), snap=>{
+    const inc={};
+    snap.forEach(d=> inc[d.id]=d.data());
+    S.statuses = inc;
+    S.loaded.statuses = true;
+    afterData();
+  }, err=>{ console.error("statuses",err); });
+
+  S.unsubs = [usersUnsub,tasksUnsub,eventsUnsub,statsUnsub,prizesUnsub,purchasesUnsub,messagesUnsub,wheelUnsub,statusesUnsub];
 }
 
 function stopListeners(){
   S.unsubs.forEach(u=>{ try{u();}catch(e){} });
   S.unsubs = [];
-  S.loaded = { users:false, tasks:false, events:false, stats:false, prizes:false, purchases:false };
+  S.loaded = {
+    users:false, tasks:false, events:false, stats:false,
+    prizes:false, purchases:false, messages:false,
+    wheelSectors:false, statuses:false
+  };
+}
+
+/* Detect new tasks addressed to me (sister) */
+function detectNewTasks(arr){
+  if(!S.currentId) return;
+  if(!SISTER_IDS.includes(S.currentId)) return;
+  if(!S.loaded.tasks) return;
+  const my = arr.filter(t => t.assignee === S.currentId);
+  my.forEach(t=>{
+    const key = "task:"+t.id+":"+(t.createdAt||0);
+    if(!S.seenNotifIds.has(key)){
+      S.seenNotifIds.add(key);
+      saveSeenIds();
+      if(t.status === "active" && t.createdAt && (nowMs() - t.createdAt) < 60*1000){
+        notifyUser("📝","Нове завдання!", t.title + ` · +${t.points} балів`);
+      }
+    }
+  });
+}
+
+/* Detect new messages (for mom mainly, but show to anyone except author) */
+function detectNewMessages(arr){
+  if(!S.currentId) return;
+  if(!S.loaded.messages) return;
+  arr.forEach(m=>{
+    if(!m.id) return;
+    const key = "msg:"+m.id;
+    if(S.seenNotifIds.has(key)) return;
+    S.seenNotifIds.add(key);
+    saveSeenIds();
+    if(m.fromId === S.currentId) return; // don't notify author
+    if(m.ts && (nowMs() - m.ts) < 60*1000){
+      const fromName = S.users[m.fromId]?.name || "Сестра";
+      notifyUser("💌", "Повідомлення від "+fromName, m.text);
+    }
+  });
+}
+
+/* Detect mom's review (quality) — notify sister */
+function detectReviewNotify(taskId, assigneeId, mult, title){
+  if(S.currentId !== assigneeId) return;
+  if(mult === 1){
+    notifyUser("🌟","Мама оцінила Якісно!", `"${title}" — чудова робота`);
+  }else if(mult === 0.5){
+    notifyUser("⚖️","Мама оцінила Так собі", `"${title}" — непогано`);
+  }else{
+    notifyUser("❌","Мама повернула на переробку", `"${title}"`);
+  }
 }
 
 async function addEvent(text, icon="•"){
@@ -912,11 +1347,11 @@ async function addEvent(text, icon="•"){
 
 /* ---------- Stats helpers ---------- */
 function getStat(id){
-  return S.stats[id] || { points:0, xp:0, quality:0, rework:0, streak:0, wins:0, roundPoints:0 };
+  return S.stats[id] || { points:0, xp:0, quality:0, rework:0, streak:0, wins:0, roundPoints:0, wheelSpins:0 };
 }
 async function ensureStat(id){
   if(S.stats[id]) return;
-  try{ await setDoc(doc(db,"stats",id), {points:0,xp:0,quality:0,rework:0,streak:0,wins:0}, {merge:true}); }catch(e){}
+  try{ await setDoc(doc(db,"stats",id), {points:0,xp:0,quality:0,rework:0,streak:0,wins:0, wheelSpins:0}, {merge:true}); }catch(e){}
 }
 async function bumpStat(id, patch){
   const ref = doc(db,"stats",id);
@@ -1084,6 +1519,17 @@ function renderTopBar(){
       ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/></svg>'
       : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>';
   }
+  // bell button state
+  const bb = $("#bellBtn");
+  if(bb){
+    if(S.notifPerm === "granted"){
+      bb.style.color = "var(--good)";
+      bb.title = "Сповіщення увімкнено";
+    }else{
+      bb.style.color = "";
+      bb.title = "Увімкнути сповіщення";
+    }
+  }
 }
 
 function renderBottomNav(){
@@ -1101,6 +1547,7 @@ function renderBottomNav(){
     : [
         {id:"mine", label:"Мої", icon:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>'},
         {id:"other", label:"Сестра", icon:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>'},
+        {id:"wheel", label:"Фортуна", icon:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 2v20M2 12h20M4.9 4.9l14.2 14.2M19.1 4.9L4.9 19.1"/></svg>'},
         {id:"shop", label:"Магазин", icon:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>'},
         {id:"compete", label:"Змагання", icon:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>'},
         {id:"profile", label:"Профіль", icon:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>'}
@@ -1127,6 +1574,7 @@ function renderPage(){
     mine: renderMyTasks,
     other: renderSisterTasks,
     compete: renderCompete,
+    wheel: renderWheelPage,
     profile: renderProfile
   };
   const fn = map[S.tab] || renderMyTasks;
@@ -1134,10 +1582,218 @@ function renderPage(){
   fn(content);
 }
 
-/* ---------- Render: Admin ---------- */
+/* ============================================================
+   NEW: Status bar (mood) — shown on home for both roles
+   ============================================================ */
+function renderStatusBar(){
+  const wrap = el("div","status-bar");
+  PROFILES.forEach(p=>{
+    const u = S.users[p.id] || {};
+    const st = S.statuses[p.id] || {};
+    const mood = MOODS.find(m => m.id === st.mood) || null;
+    const chip = el("div","status-chip");
+    const ava = el("div","sc-ava");
+    if(u.avatar){ const img=el("img"); img.src=u.avatar; ava.appendChild(img); }
+    else ava.textContent = (u.name||"?").charAt(0).toUpperCase();
+    const body = el("div","sc-body");
+    body.innerHTML = `
+      <div class="sc-name">${esc(u.name||p.id)} <span class="sc-mood">${mood?mood.em:""}</span></div>
+      <div class="sc-text">${st.text ? esc(st.text) : (mood ? esc(mood.label) : "—")}</div>
+    `;
+    chip.appendChild(ava); chip.appendChild(body);
+    wrap.appendChild(chip);
+  });
+  return wrap;
+}
+
+/* My mood setter (shown to any logged user) */
+function renderMyMoodPicker(){
+  const card = el("div","card");
+  card.innerHTML = `<div class="section-title" style="margin-top:0;">Мій настрій сьогодні</div>`;
+  const cur = S.statuses[S.currentId] || {};
+  const row = el("div","mood-picker");
+  MOODS.forEach(m=>{
+    const b = el("button","mood-btn"+(cur.mood===m.id?" selected":""));
+    b.innerHTML = `<span class="mb-em">${m.em}</span><span>${m.label}</span>`;
+    b.addEventListener("click", async ()=>{
+      sfxClick();
+      await setMood(m.id, cur.text || "");
+      toast("Настрій збережено " + m.em);
+    });
+    row.appendChild(b);
+  });
+  card.appendChild(row);
+
+  const input = el("input");
+  input.type = "text";
+  input.maxLength = 40;
+  input.placeholder = "Короткий статус (до 40 символів)";
+  input.value = cur.text || "";
+  input.style.cssText = "margin-top:12px; width:100%; padding:12px 14px; border-radius:14px; background:var(--card2); color:var(--text); border:1px solid var(--border); font-size:14px;";
+  const saveBtn = el("button","btn primary block","💾 Зберегти статус");
+  saveBtn.style.marginTop = "10px";
+  saveBtn.addEventListener("click", async ()=>{
+    await setMood(cur.mood || "", input.value.trim().slice(0,40));
+    toast("Статус збережено");
+  });
+  card.appendChild(input);
+  card.appendChild(saveBtn);
+  return card;
+}
+
+async function setMood(moodId, text){
+  if(!S.currentId) return;
+  try{
+    await setDoc(doc(db,"statuses",S.currentId), {
+      mood: moodId, text: text || "", updatedAt: nowMs()
+    }, {merge:true});
+    await addEvent(`${esc(S.users[S.currentId].name)} оновила настрій ${MOODS.find(m=>m.id===moodId)?.em||""}`, "💫");
+  }catch(e){ console.error(e); toast("Помилка збереження статусу"); }
+}
+
+/* ============================================================
+   NEW: Sister remind button + modal
+   ============================================================ */
+function renderRemindFab(){
+  const b = el("button","remind-fab","💌 Нагадати мамі / Написати повідомлення");
+  b.addEventListener("click", ()=>{ sfxClick(); openRemindModal(); });
+  return b;
+}
+
+function openRemindModal(){
+  const back = el("div","modal-back");
+  const sheet = el("div","modal-sheet");
+  sheet.innerHTML = `
+    <div class="sheet-handle"></div>
+    <h3>Написати мамі</h3>
+    <p class="mh-sub">Обери швидку фразу або напиши своє</p>
+  `;
+  QUICK_PHRASES.forEach(phrase=>{
+    const q = el("button","quick-phrase", "💬 " + esc(phrase));
+    q.addEventListener("click", ()=> sendReminder(phrase));
+    sheet.appendChild(q);
+  });
+  const ta = el("textarea");
+  ta.placeholder = "Або свій текст...";
+  ta.maxLength = 240;
+  ta.style.cssText = "width:100%; min-height:80px; padding:14px; border-radius:14px; background:var(--card2); color:var(--text); border:1px solid var(--border); font-size:15px; margin-top:8px;";
+  sheet.appendChild(ta);
+  const sendBtn = el("button","btn primary block","📨 Надіслати мамі");
+  sendBtn.style.marginTop = "10px";
+  sendBtn.addEventListener("click", ()=>{
+    const txt = ta.value.trim();
+    if(!txt){ toast("Введи текст повідомлення"); return; }
+    sendReminder(txt);
+  });
+  sheet.appendChild(sendBtn);
+
+  const cancel = el("button","btn ghost block","Скасувати");
+  cancel.style.marginTop = "8px";
+  cancel.addEventListener("click", ()=> back.remove());
+  sheet.appendChild(cancel);
+
+  back.appendChild(sheet);
+  back.addEventListener("click", e=>{ if(e.target===back) back.remove(); });
+  document.body.appendChild(back);
+}
+
+async function sendReminder(text){
+  if(!S.currentId) return;
+  try{
+    await addDoc(collection(db,"messages"), {
+      fromId: S.currentId,
+      toId: "mama",
+      text,
+      ts: nowMs(),
+      read: false
+    });
+    await addEvent(`${esc(S.users[S.currentId].name)} написала мамі: "${esc(text.slice(0,40))}"`, "💌");
+    document.querySelectorAll(".modal-back").forEach(m=>m.remove());
+    notifyUser("📨","Надіслано мамі","Мама отримає твоє нагадування");
+    toast("Повідомлення надіслано мамі ✅");
+  }catch(e){ console.error(e); toast("Помилка надсилання"); }
+}
+
+/* ============================================================
+   NEW: Mom block "Повідомлення від доньок"
+   ============================================================ */
+function renderMomMessagesBlock(){
+  const unread = S.messages.filter(m => m.toId === "mama" && !m.read).length;
+  const wrap = el("div","");
+  wrap.appendChild(el("div","section-title", `💌 Повідомлення від доньок${unread?` (${unread} нових)`:""}`));
+  if(S.messages.length === 0){
+    wrap.appendChild(el("div","empty","Повідомлень поки немає"));
+    return wrap;
+  }
+  S.messages.slice(0,15).forEach(m=>{
+    const fromName = S.users[m.fromId]?.name || "Сестра";
+    const fromU = S.users[m.fromId] || {};
+    const row = el("div","msg-row"+(m.read?"":" unread"));
+    const ava = el("div","m-ava");
+    if(fromU.avatar){ const img=el("img"); img.src=fromU.avatar; ava.appendChild(img); }
+    else ava.textContent = (fromName||"?").charAt(0).toUpperCase();
+    const body = el("div","m-body");
+    body.innerHTML = `
+      <div class="m-from">${esc(fromName)}</div>
+      <div class="m-text">${esc(m.text)}</div>
+      <div class="m-time">${timeAgo(m.ts)}</div>
+    `;
+    row.appendChild(ava); row.appendChild(body);
+    if(!m.read){
+      const btn = el("button","btn good small","✓ Прочитано");
+      btn.addEventListener("click", ()=> markMessageRead(m));
+      row.appendChild(btn);
+    }else{
+      const ok = el("span","m-check","✓ Прочитано");
+      row.appendChild(ok);
+    }
+    wrap.appendChild(row);
+  });
+  return wrap;
+}
+
+async function markMessageRead(m){
+  try{
+    await updateDoc(doc(db,"messages",m.id), { read:true, readAt: nowMs() });
+    toast("Позначено як прочитане");
+  }catch(e){ console.error(e); }
+}
+
+/* ============================================================
+   Render: Admin (with new subtabs)
+   ============================================================ */
 function renderAdmin(root){
   const wrap = el("div","tabpage");
   wrap.appendChild(installBanner());
+
+  // Subtabs
+  const subtabs = el("div","subtabs");
+  [
+    {id:"tasks", label:"📝 Завдання"},
+    {id:"wheel", label:"🎡 Колесо"},
+    {id:"shop", label:"🎁 Призи"}
+  ].forEach(t=>{
+    const b = el("button","subtab"+(S.adminSubtab===t.id?" active":""), t.label);
+    b.addEventListener("click", ()=>{ S.adminSubtab=t.id; sfxClick(); renderPage(); });
+    subtabs.appendChild(b);
+  });
+  wrap.appendChild(subtabs);
+
+  if(S.adminSubtab === "wheel"){
+    wrap.appendChild(renderWheelAdminSettings());
+    root.appendChild(wrap);
+    return;
+  }
+  if(S.adminSubtab === "shop"){
+    // redirect to shop tab content but keep simple: show prize creation form
+    wrap.appendChild(renderShopAdminFormAndList());
+    root.appendChild(wrap);
+    return;
+  }
+
+  // ===== Tasks subtab =====
+  wrap.appendChild(renderStatusBar());
+  wrap.appendChild(renderMomMessagesBlock());
 
   wrap.appendChild(el("div","section-title","Нове завдання"));
   const form = el("div","card");
@@ -1270,16 +1926,34 @@ async function reviewTask(t, mult){
       await addEvent(`Мама оцінила "${esc(t.title)}" як "Погано" — переробити`, "❌");
       sfxSad();
       toast("Повернуто на переробку");
+      detectReviewNotify(t.id, t.assignee, 0, t.title);
     }else{
       await updateDoc(doc(db,"tasks",t.id), {
         status:"approved", reviewedAt: nowMs(), reviewedBy:S.currentId, quality: mult, awarded: award, updatedAt: nowMs()
       });
       await ensureStat(t.assignee);
+      const curStreak = getStat(t.assignee).streak || 0;
       const inc = { points: award, xp: award };
       if(mult===1){ inc.quality = 1; inc.streak = 1; }
-      else { inc.streak = -getStat(t.assignee).streak; }
+      else { inc.streak = -curStreak; }
       await bumpStat(t.assignee, inc);
       if(mult===0.5){ try{ await updateDoc(doc(db,"stats",t.assignee), { streak:0 }); }catch(e){} }
+
+      /* NEW: streak reward -> free wheel spin */
+      if(mult === 1){
+        const newStreak = curStreak + 1;
+        if(newStreak >= STREAK_TARGET){
+          // award free spin
+          try{
+            await updateDoc(doc(db,"stats",t.assignee), { wheelSpins: increment(1), streak: 0 });
+          }catch(e){ console.error(e); }
+          await addEvent(`🎡 ${esc(S.users[t.assignee]?.name||"")} зібрала ${STREAK_TARGET} "Якісно" поспіль — безкоштовне обертання Колеса Фортуни!`, "🎡");
+          if(S.currentId === t.assignee){
+            notifyUser("🎡","Колесо Фортуни!","Ти заробила безкоштовне обертання!");
+          }
+        }
+      }
+
       const label = mult===1 ? "Якісно" : "Так собі";
       await addEvent(`Мама оцінила "${esc(t.title)}" як "${label}" (+${award})`, mult===1?"🌟":"⚖️");
       if(mult===1){
@@ -1289,6 +1963,7 @@ async function reviewTask(t, mult){
         sfxNotify();
       }
       toast(`Оцінено: ${label} (+${award})`);
+      detectReviewNotify(t.id, t.assignee, mult, t.title);
     }
   }catch(e){ console.error(e); toast("Помилка оцінки"); }
 }
@@ -1322,7 +1997,9 @@ async function startNewRound(){
   }catch(e){ console.error(e); }
 }
 
-/* ---------- Render: Review ---------- */
+/* ============================================================
+   Render: Review
+   ============================================================ */
 function renderReview(root){
   const wrap = el("div","tabpage");
   wrap.appendChild(installBanner());
@@ -1333,15 +2010,28 @@ function renderReview(root){
   root.appendChild(wrap);
 }
 
-/* ---------- Render: My tasks ---------- */
+/* ============================================================
+   Render: My tasks (with status bar, remind button, mood)
+   ============================================================ */
 function renderMyTasks(root){
   const wrap = el("div","tabpage");
   wrap.appendChild(installBanner());
 
-  // balance + XP chip
+  wrap.appendChild(renderStatusBar());
+  wrap.appendChild(renderRemindFab());
+  wrap.appendChild(renderMyMoodPicker());
+
   const st = getStat(S.currentId);
   const chip = el("div","balance-chip", `🪙 ${st.points||0} балів · XP ${st.xp||0}`);
   wrap.appendChild(chip);
+
+  // Streak hint
+  const streak = st.streak || 0;
+  if(streak > 0){
+    const hint = el("div","wheel-counter", `🔥 Серія "Якісно" поспіль: ${streak} / ${STREAK_TARGET}` +
+      (streak >= STREAK_TARGET ? " — обертання доступне!" : ""));
+    wrap.appendChild(hint);
+  }
 
   const my = S.tasks.filter(t=> t.assignee===S.currentId);
   const active = my.filter(t=> t.status==="active"||t.status==="rework");
@@ -1417,10 +2107,13 @@ async function markDoneBySister(t, card){
   }catch(e){ console.error(e); toast("Помилка"); }
 }
 
-/* ---------- Render: Sister's tasks ---------- */
+/* ============================================================
+   Render: Sister's tasks
+   ============================================================ */
 function renderSisterTasks(root){
   const wrap = el("div","tabpage");
   wrap.appendChild(installBanner());
+  wrap.appendChild(renderStatusBar());
   const otherId = SISTER_IDS.find(id=> id!==S.currentId);
   const other = S.users[otherId] || {};
   wrap.appendChild(el("div","section-title", `Завдання: ${esc(other.name||"сестра")}`));
@@ -1451,10 +2144,13 @@ function renderSisterTasks(root){
   root.appendChild(wrap);
 }
 
-/* ---------- Render: Compete / Leaderboard ---------- */
+/* ============================================================
+   Render: Compete / Leaderboard
+   ============================================================ */
 function renderCompete(root){
   const wrap = el("div","tabpage");
   wrap.appendChild(installBanner());
+  wrap.appendChild(renderStatusBar());
 
   const stats = SISTER_IDS.map(id=>{
     const u = S.users[id]||{};
@@ -1523,70 +2219,83 @@ function timeAgo(ts){
   return `${Math.floor(diff/86400)} дн тому`;
 }
 
-/* ---------- Render: Shop ---------- */
+/* ============================================================
+   Render: Shop (with shared goals + admin category choice)
+   ============================================================ */
+function renderShopAdminFormAndList(){
+  const wrap = el("div","");
+  wrap.appendChild(el("div","section-title","Створити приз"));
+  const form = el("div","card");
+  form.innerHTML = `
+    <div class="field"><label>Назва призу</label><input id="pzName" type="text" placeholder="Наприклад: Похід в кіно" maxlength="60"/></div>
+    <div class="field"><label>Опис / смайлик</label><input id="pzDesc" type="text" placeholder="🎬 Квиток на вечірній сеанс" maxlength="100"/></div>
+    <div class="field"><label>Ціна в балах</label><input id="pzPrice" type="number" min="1" max="100000" value="100"/></div>
+    <div class="field"><label>Тип</label>
+      <select id="pzType">
+        <option value="personal">🎁 Особистий приз</option>
+        <option value="shared">👯 Спільна мета (Скарбничка)</option>
+      </select>
+    </div>
+    <button class="btn primary block" id="pzCreate">🎁 Додати</button>
+  `;
+  wrap.appendChild(form);
+  form.querySelector("#pzCreate").addEventListener("click", createPrize);
+
+  wrap.appendChild(el("div","section-title",`Всі призи (${S.prizes.length})`));
+  if(S.prizes.length===0){
+    wrap.appendChild(el("div","empty","Призів поки немає. Додай перший!"));
+  }else{
+    const grid = el("div","shop-grid");
+    S.prizes.forEach(p=>{
+      const card = el("div","prize-card");
+      const isShared = p.type === "shared";
+      card.innerHTML = `
+        <div class="prize-emoji">${esc(p.desc||"🎁").slice(0,4)}</div>
+        <div class="prize-name">${esc(p.name)}</div>
+        <div class="prize-desc">${esc(p.desc||"")}${isShared?'<br><span class="tag">👯 Спільна</span>':''}</div>
+        <div class="prize-price">${p.price} балів</div>
+        <button class="btn bad small block" data-act="del">🗑 Видалити</button>
+      `;
+      card.querySelector('[data-act="del"]').addEventListener("click", ()=> deletePrize(p));
+      grid.appendChild(card);
+    });
+    wrap.appendChild(grid);
+  }
+
+  const pendingPurchases = S.purchases.filter(p=> p.status==="pending");
+  wrap.appendChild(el("div","section-title",`Очікують видачі (${pendingPurchases.length})`));
+  if(pendingPurchases.length===0){
+    wrap.appendChild(el("div","empty","Немає покупок, що очікують видачі"));
+  }else{
+    pendingPurchases.forEach(p=>{
+      const buyer = S.users[p.buyerId] || {};
+      const row = el("div","purchase-row");
+      row.innerHTML = `
+        <div class="pr-emoji">${esc(p.desc||"🎁").slice(0,4)}</div>
+        <div class="pr-info">
+          <div class="pr-name">${esc(p.name)}</div>
+          <div class="pr-by">${esc(buyer.name||p.buyerId)} · ${p.price} балів · ${timeAgo(p.ts)}</div>
+        </div>
+        <button class="btn good small" data-act="give">✓ Видано</button>
+      `;
+      row.querySelector('[data-act="give"]').addEventListener("click", ()=> completePurchase(p));
+      wrap.appendChild(row);
+    });
+  }
+  return wrap;
+}
+
 function renderShop(root){
   const wrap = el("div","tabpage");
   wrap.appendChild(installBanner());
+  wrap.appendChild(renderStatusBar());
   const me = S.users[S.currentId];
   const isAdmin = me?.role === "admin";
   const st = getStat(S.currentId);
 
   if(isAdmin){
-    wrap.appendChild(el("div","section-title","Створити приз"));
-    const form = el("div","card");
-    form.innerHTML = `
-      <div class="field"><label>Назва призу</label><input id="pzName" type="text" placeholder="Наприклад: Похід в кіно" maxlength="60"/></div>
-      <div class="field"><label>Опис / смайлик</label><input id="pzDesc" type="text" placeholder="🎬 Квиток на вечірній сеанс" maxlength="100"/></div>
-      <div class="field"><label>Ціна в балах</label><input id="pzPrice" type="number" min="1" max="100000" value="100"/></div>
-      <button class="btn primary block" id="pzCreate">🎁 Додати приз</button>
-    `;
-    wrap.appendChild(form);
-    form.querySelector("#pzCreate").addEventListener("click", createPrize);
+    wrap.appendChild(renderShopAdminFormAndList());
 
-    // Prize list with delete
-    wrap.appendChild(el("div","section-title",`Всі призи (${S.prizes.length})`));
-    if(S.prizes.length===0){
-      wrap.appendChild(el("div","empty","Призів поки немає. Додай перший!"));
-    }else{
-      const grid = el("div","shop-grid");
-      S.prizes.forEach(p=>{
-        const card = el("div","prize-card");
-        card.innerHTML = `
-          <div class="prize-emoji">${esc(p.desc||"🎁").slice(0,4)}</div>
-          <div class="prize-name">${esc(p.name)}</div>
-          <div class="prize-desc">${esc(p.desc||"")}</div>
-          <div class="prize-price">${p.price} балів</div>
-          <button class="btn bad small block" data-act="del">🗑 Видалити</button>
-        `;
-        card.querySelector('[data-act="del"]').addEventListener("click", ()=> deletePrize(p));
-        grid.appendChild(card);
-      });
-      wrap.appendChild(grid);
-    }
-
-    // Pending purchases
-    const pendingPurchases = S.purchases.filter(p=> p.status==="pending");
-    wrap.appendChild(el("div","section-title",`Очікують видачі (${pendingPurchases.length})`));
-    if(pendingPurchases.length===0){
-      wrap.appendChild(el("div","empty","Немає покупок, що очікують видачі"));
-    }else{
-      pendingPurchases.forEach(p=>{
-        const buyer = S.users[p.buyerId] || {};
-        const row = el("div","purchase-row");
-        row.innerHTML = `
-          <div class="pr-emoji">${esc(p.desc||"🎁").slice(0,4)}</div>
-          <div class="pr-info">
-            <div class="pr-name">${esc(p.name)}</div>
-            <div class="pr-by">${esc(buyer.name||p.buyerId)} · ${p.price} балів · ${timeAgo(p.ts)}</div>
-          </div>
-          <button class="btn good small" data-act="give">✓ Видано</button>
-        `;
-        row.querySelector('[data-act="give"]').addEventListener("click", ()=> completePurchase(p));
-        wrap.appendChild(row);
-      });
-    }
-
-    // History of purchases
     const history = S.purchases.filter(p=> p.status==="done");
     wrap.appendChild(el("div","section-title",`Історія видачі (${history.length})`));
     if(history.length===0){
@@ -1607,15 +2316,17 @@ function renderShop(root){
       });
     }
   }else{
-    // Sister view
     const chip = el("div","balance-chip", `🪙 Твій баланс: ${st.points||0} балів`);
     wrap.appendChild(chip);
-    wrap.appendChild(el("div","section-title","Вітрина призів"));
-    if(S.prizes.length===0){
-      wrap.appendChild(el("div","empty","Мама ще не додала призів"));
+
+    // Personal prizes
+    const personal = S.prizes.filter(p => (p.type||"personal") === "personal");
+    wrap.appendChild(el("div","section-title","🎁 Особисті призи"));
+    if(personal.length===0){
+      wrap.appendChild(el("div","empty","Мама ще не додала особистих призів"));
     }else{
       const grid = el("div","shop-grid");
-      S.prizes.forEach(p=>{
+      personal.forEach(p=>{
         const can = (st.points||0) >= p.price;
         const card = el("div","prize-card");
         card.innerHTML = `
@@ -1629,6 +2340,15 @@ function renderShop(root){
         grid.appendChild(card);
       });
       wrap.appendChild(grid);
+    }
+
+    // Shared goals (savings)
+    const shared = S.prizes.filter(p => p.type === "shared");
+    wrap.appendChild(el("div","section-title","👯 Спільна скарбничка"));
+    if(shared.length===0){
+      wrap.appendChild(el("div","empty","Спільних цілей поки немає"));
+    }else{
+      shared.forEach(p=> wrap.appendChild(sharedGoalCard(p)));
     }
 
     // My pending purchases
@@ -1674,26 +2394,132 @@ function renderShop(root){
   root.appendChild(wrap);
 }
 
+function sharedGoalCard(p){
+  const saved = p.saved || 0;
+  const target = p.price || 1;
+  const pct = clamp(Math.round((saved/target)*100), 0, 100);
+  const done = saved >= target;
+  const card = el("div","goal-card"+(done?" done":""));
+  card.innerHTML = `
+    <div class="goal-head">
+      <div class="goal-emoji">${esc(p.desc||"👯").slice(0,4)}</div>
+      <div style="flex:1;">
+        <div class="goal-title">${esc(p.name)}</div>
+        <div class="goal-sub">${esc(p.desc||"Спільна мета")}</div>
+      </div>
+    </div>
+    <div class="goal-progress">
+      <div class="goal-fill" style="width:${pct}%"></div>
+    </div>
+    <div class="goal-nums">
+      <span>${saved} / ${target} балів</span>
+      <span>${pct}%</span>
+    </div>
+    ${done
+      ? `<div class="goal-done-tag">🎉 Зібрано! Очікує виконання від мами</div>`
+      : `<button class="btn primary small block" data-act="add">💰 Скинутися</button>`}
+  `;
+  if(!done){
+    card.querySelector('[data-act="add"]').addEventListener("click", ()=> openContributeModal(p));
+  }
+  return card;
+}
+
+function openContributeModal(p){
+  const saved = p.saved || 0;
+  const remaining = Math.max(0, p.price - saved);
+  const st = getStat(S.currentId);
+  const maxAvail = Math.min(st.points||0, remaining);
+  const back = el("div","modal-back");
+  const sheet = el("div","modal-sheet");
+  sheet.innerHTML = `
+    <div class="sheet-handle"></div>
+    <h3>Скинутися на ціль</h3>
+    <p class="mh-sub">${esc(p.name)} · Залишилось ${remaining} балів</p>
+  `;
+  const info = el("div","status-pill done", `Твій баланс: ${st.points||0} балів · Можна внести до ${maxAvail}`);
+  info.style.marginBottom = "10px";
+  sheet.appendChild(info);
+
+  const input = el("input");
+  input.type = "number";
+  input.min = 1;
+  input.max = maxAvail;
+  input.value = Math.min(remaining, maxAvail);
+  input.style.cssText = "width:100%;padding:14px;border-radius:14px;background:var(--card2);color:var(--text);border:1px solid var(--border);font-size:18px;text-align:center;font-weight:800;";
+  sheet.appendChild(input);
+
+  const btn = el("button","btn primary block","💰 Внести бали");
+  btn.style.marginTop = "10px";
+  btn.addEventListener("click", ()=>{
+    const amount = clamp(parseInt(input.value||"0",10)||0, 1, maxAvail);
+    if(amount < 1 || amount > maxAvail){
+      toast(maxAvail === 0 ? "Недостатньо балів" : "Введи коректну суму");
+      return;
+    }
+    contributeToGoal(p, amount);
+    back.remove();
+  });
+  sheet.appendChild(btn);
+
+  const cancel = el("button","btn ghost block","Скасувати");
+  cancel.style.marginTop = "8px";
+  cancel.addEventListener("click", ()=> back.remove());
+  sheet.appendChild(cancel);
+
+  back.appendChild(sheet);
+  back.addEventListener("click", e=>{ if(e.target===back) back.remove(); });
+  document.body.appendChild(back);
+}
+
+async function contributeToGoal(p, amount){
+  try{
+    // deduct from me
+    await spendPoints(S.currentId, amount);
+    // add to saved
+    const newSaved = (p.saved||0) + amount;
+    await updateDoc(doc(db,"prizes",p.id), { saved: newSaved });
+    await addEvent(`${esc(S.users[S.currentId].name)} внесла ${amount} балів у спільну ціль "${esc(p.name)}"`, "💰");
+    if(newSaved >= p.price){
+      await updateDoc(doc(db,"prizes",p.id), { savedDone: true });
+      await addEvent(`🎉 Спільна ціль "${esc(p.name)}" зібрана! Очікує виконання від мами`, "🎉");
+      notifyUser("🎉","Спільна ціль зібрана!", p.name + " — очікує виконання від мами");
+      launchConfetti();
+      sfxCoin();
+    }else{
+      sfxCoin();
+      toast(`Внесено ${amount} балів! Разом: ${newSaved}/${p.price}`);
+    }
+  }catch(e){ console.error(e); toast("Помилка внеску"); }
+}
+
 async function createPrize(){
   const name = $("#pzName").value.trim();
   const desc = $("#pzDesc").value.trim();
   const price = clamp(parseInt($("#pzPrice").value||"100",10)||100, 1, 100000);
+  const type = $("#pzType")?.value || "personal";
   if(!name){ toast("Введи назву призу"); return; }
   try{
-    await addDoc(collection(db,"prizes"), { name, desc, price, createdBy:S.currentId, createdAt: nowMs() });
+    const data = {
+      name, desc, price, type,
+      createdBy:S.currentId, createdAt: nowMs()
+    };
+    if(type === "shared"){ data.saved = 0; }
+    await addDoc(collection(db,"prizes"), data);
     $("#pzName").value=""; $("#pzDesc").value=""; $("#pzPrice").value="100";
-    await addEvent(`Мама додала новий приз "${esc(name)}" (${price} балів)`, "🎁");
+    if($("#pzType")) $("#pzType").value = "personal";
+    await addEvent(`Мама додала ${type==="shared"?"спільну ціль":"приз"} "${esc(name)}" (${price} балів)`, type==="shared"?"👯":"🎁");
     sfxCoin();
-    toast("Приз додано");
+    toast("Додано");
   }catch(e){ console.error(e); toast("Помилка створення призу"); }
 }
 
 async function deletePrize(p){
-  if(!confirm(`Видалити приз "${p.name}"?`)) return;
+  if(!confirm(`Видалити "${p.name}"?`)) return;
   try{
     await deleteDoc(doc(db,"prizes",p.id));
-    await addEvent(`Мама видалила приз "${esc(p.name)}"`, "🗑");
-    toast("Приз видалено");
+    await addEvent(`Мама видалила "${esc(p.name)}"`, "🗑");
+    toast("Видалено");
   }catch(e){ console.error(e); }
 }
 
@@ -1727,7 +2553,283 @@ async function completePurchase(p){
   }catch(e){ console.error(e); }
 }
 
-/* ---------- Render: Profile ---------- */
+/* ============================================================
+   NEW: Wheel of Fortune
+   ============================================================ */
+function renderWheelAdminSettings(){
+  const wrap = el("div","");
+  wrap.appendChild(el("div","section-title","🎡 Сектори Колеса Фортуни"));
+  const hint = el("div","card");
+  hint.innerHTML = `<div style="font-size:13px;color:var(--muted);line-height:1.5;">
+    Додавай варіанти призів. Кожна сестра отримує <b>1 безкоштовне обертання</b>, коли здає
+    <b>${STREAK_TARGET} завдань поспіль на «Якісно»</b>. Після обертання серія обнуляється.
+  </div>`;
+  wrap.appendChild(hint);
+
+  const form = el("div","card");
+  form.innerHTML = `
+    <div class="field"><label>Новий сектор</label>
+      <input id="wsText" type="text" placeholder="Наприклад: +50 балів" maxlength="40"/>
+    </div>
+    <button class="btn primary block" id="wsAdd">➕ Додати сектор</button>
+  `;
+  wrap.appendChild(form);
+  form.querySelector("#wsAdd").addEventListener("click", async ()=>{
+    const text = $("#wsText").value.trim();
+    if(!text){ toast("Введи текст сектора"); return; }
+    try{
+      await addDoc(collection(db,"wheelSectors"), {
+        text, createdBy:S.currentId, createdAt: nowMs()
+      });
+      $("#wsText").value = "";
+      toast("Сектор додано");
+      sfxCoin();
+    }catch(e){ console.error(e); toast("Помилка"); }
+  });
+
+  wrap.appendChild(el("div","section-title",`Сектори (${S.wheelSectors.length})`));
+  if(S.wheelSectors.length === 0){
+    wrap.appendChild(el("div","empty","Секторів поки немає. Додай перший!"));
+  }else{
+    S.wheelSectors.forEach(s=>{
+      const row = el("div","wheel-sector-row");
+      row.innerHTML = `<div class="ws-text">${esc(s.text)}</div>`;
+      const del = el("button","ws-del","✕");
+      del.addEventListener("click", async ()=>{
+        if(!confirm(`Видалити сектор "${s.text}"?`)) return;
+        try{ await deleteDoc(doc(db,"wheelSectors",s.id)); toast("Видалено"); }
+        catch(e){ console.error(e); }
+      });
+      row.appendChild(del);
+      wrap.appendChild(row);
+    });
+  }
+
+  // streak status per sister
+  wrap.appendChild(el("div","section-title","Серії сестер"));
+  SISTER_IDS.forEach(id=>{
+    const st = getStat(id);
+    const u = S.users[id] || {};
+    const card = el("div","card");
+    const spins = st.wheelSpins || 0;
+    card.innerHTML = `
+      <div style="display:flex;align-items:center;gap:10px;">
+        <div class="avatar" style="width:36px;height:36px;font-size:14px;">${u.avatar?`<img src="${u.avatar}">`:(u.name||"?").charAt(0).toUpperCase()}</div>
+        <div style="flex:1;">
+          <div style="font-weight:800;">${esc(u.name||id)}</div>
+          <div style="font-size:12px;color:var(--muted);">Серія: ${st.streak||0}/${STREAK_TARGET} · Доступно обертань: ${spins}</div>
+        </div>
+        ${spins>0?`<span class="wheel-free-tag">${spins} 🎡</span>`:""}
+      </div>
+    `;
+    wrap.appendChild(card);
+  });
+
+  return wrap;
+}
+
+function renderWheelPage(root){
+  const wrap = el("div","tabpage");
+  wrap.appendChild(installBanner());
+  const st = getStat(S.currentId);
+  const spins = st.wheelSpins || 0;
+  const streak = st.streak || 0;
+
+  wrap.appendChild(el("div","section-title","🎡 Колесо Фортуни"));
+
+  const info = el("div","card");
+  info.innerHTML = `
+    <div style="text-align:center;font-weight:800;font-size:15px;margin-bottom:8px;">
+      ${spins > 0 ? `У тебе ${spins} безкоштовне(их) обертання!` : "Ще немає обертань"}
+    </div>
+    <div class="wheel-counter">
+      🔥 Серія "Якісно" поспіль: <b>${streak}</b> / ${STREAK_TARGET}
+    </div>
+    <div style="font-size:12px;color:var(--muted);text-align:center;margin-top:4px;">
+      ${spins > 0
+        ? "Натискай «Крутити» і отримуй приз від мами!"
+        : `Здай ${STREAK_TARGET} завдань поспіль на «Якісно», щоб отримати безкоштовне обертання.`}
+    </div>
+  `;
+  wrap.appendChild(info);
+
+  if(S.wheelSectors.length < 2){
+    wrap.appendChild(el("div","empty","Мама ще не додала сектори для колеса"));
+    root.appendChild(wrap);
+    return;
+  }
+
+  const stageWrap = el("div","wheel-wrap");
+  const stage = el("div","wheel-stage");
+  const canvas = el("canvas");
+  canvas.id = "wheelCanvas";
+  stage.appendChild(canvas);
+  const pointer = el("div","wheel-pointer");
+  stage.appendChild(pointer);
+  const center = el("div","wheel-center","КРУТИТИ");
+  stage.appendChild(center);
+  stageWrap.appendChild(stage);
+
+  const spinBtn = el("button","btn primary block","🎡 Крутити колесо");
+  spinBtn.style.maxWidth = "320px";
+  spinBtn.disabled = spins <= 0 || S.wheelSpinning;
+  spinBtn.addEventListener("click", ()=> spinWheel(canvas, spins));
+  stageWrap.appendChild(spinBtn);
+
+  wrap.appendChild(stageWrap);
+  root.appendChild(wrap);
+
+  // Draw after in DOM
+  requestAnimationFrame(()=> drawWheel(canvas, S.wheelAngle));
+}
+
+function drawWheel(canvas, angle){
+  const sectors = S.wheelSectors;
+  if(!sectors.length) return;
+  const dpr = window.devicePixelRatio || 1;
+  const rect = canvas.getBoundingClientRect();
+  const size = Math.min(rect.width || 300, rect.height || 300);
+  canvas.width = size * dpr;
+  canvas.height = size * dpr;
+  const ctx = canvas.getContext("2d");
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  const cx = size/2, cy = size/2, r = size/2 - 6;
+
+  const colors = ["#6d5efc","#ff6bcb","#2ee6a6","#ffcc4d","#5ce1ff","#b06bff","#ff8a3d","#12b886"];
+  const n = sectors.length;
+  const per = (Math.PI*2)/n;
+
+  ctx.clearRect(0,0,size,size);
+
+  for(let i=0;i<n;i++){
+    const start = i*per + angle;
+    const end = start + per;
+    ctx.beginPath();
+    ctx.moveTo(cx,cy);
+    ctx.arc(cx,cy,r,start,end);
+    ctx.closePath();
+    ctx.fillStyle = colors[i % colors.length];
+    ctx.fill();
+    ctx.strokeStyle = "rgba(0,0,0,0.15)";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Text
+    ctx.save();
+    ctx.translate(cx,cy);
+    ctx.rotate(start + per/2);
+    ctx.textAlign = "right";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = "#fff";
+    ctx.font = "bold " + Math.max(11, Math.round(size/22)) + "px -apple-system, sans-serif";
+    const text = sectors[i].text;
+    const maxW = r - 24;
+    let drawText = text;
+    if(ctx.measureText(text).width > maxW){
+      while(drawText.length > 2 && ctx.measureText(drawText + "…").width > maxW){
+        drawText = drawText.slice(0,-1);
+      }
+      drawText += "…";
+    }
+    ctx.shadowColor = "rgba(0,0,0,0.6)";
+    ctx.shadowBlur = 4;
+    ctx.fillText(drawText, r - 14, 0);
+    ctx.restore();
+  }
+
+  // Outer ring
+  ctx.beginPath();
+  ctx.arc(cx,cy,r,0,Math.PI*2);
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = "rgba(255,255,255,0.25)";
+  ctx.stroke();
+}
+
+function spinWheel(canvas, spins){
+  if(S.wheelSpinning) return;
+  if(spins <= 0){ toast("Немає безкоштовних обертань"); return; }
+  if(S.wheelSectors.length < 2){ toast("Мало секторів"); return; }
+
+  S.wheelSpinning = true;
+  const sectors = S.wheelSectors;
+  const n = sectors.length;
+  const per = (Math.PI*2)/n;
+  const pickedIndex = Math.floor(Math.random()*n);
+  // We want picked sector's CENTER at top (-PI/2).
+  // Sector i covers [i*per + angle, (i+1)*per + angle].
+  // Its center angle = i*per + per/2 + angle.
+  // Target: center angle == -PI/2 (mod 2PI).
+  // => angle = -PI/2 - (i*per + per/2) + 2PI*k
+  const extraTurns = 5 + Math.floor(Math.random()*3);
+  const targetAngle = -Math.PI/2 - (pickedIndex*per + per/2) + extraTurns*Math.PI*2;
+
+  const startAngle = S.wheelAngle;
+  const totalDelta = targetAngle - startAngle;
+  const duration = 4200;
+  const t0 = performance.now();
+  let lastTickAngle = startAngle;
+
+  function frame(t){
+    const elapsed = t - t0;
+    const p = Math.min(1, elapsed / duration);
+    // easeOutQuart
+    const eased = 1 - Math.pow(1 - p, 4);
+    const angle = startAngle + totalDelta * eased;
+    S.wheelAngle = angle;
+    drawWheel(canvas, angle);
+
+    // tick sound on sector boundary crossing
+    const sectorAngle = Math.PI*2 / n;
+    if(Math.abs(angle - lastTickAngle) >= sectorAngle * 0.9){
+      if(p < 0.97) sfxWheelTick();
+      lastTickAngle = angle;
+    }
+
+    if(p < 1){
+      requestAnimationFrame(frame);
+    }else{
+      S.wheelSpinning = false;
+      finishWheelSpin(pickedIndex);
+    }
+  }
+  requestAnimationFrame(frame);
+}
+
+async function finishWheelSpin(pickedIndex){
+  const sectors = S.wheelSectors;
+  const prizeText = sectors[pickedIndex]?.text || "Приз";
+  // Consume spin & reset streak
+  try{
+    await updateDoc(doc(db,"stats",S.currentId), { wheelSpins: increment(-1), streak: 0 });
+  }catch(e){ console.error(e); }
+
+  // Auto-add to pending delivery
+  try{
+    await addDoc(collection(db,"purchases"), {
+      prizeId: "wheel-"+nowMs(),
+      name: prizeText,
+      desc: "🎡 Виграш у Колесі Фортуни",
+      price: 0,
+      buyerId: S.currentId,
+      status: "pending",
+      source: "wheel",
+      ts: nowMs()
+    });
+    await addDoc(collection(db,"events"), {
+      text: `${esc(S.users[S.currentId]?.name||"")} виграла у Колесі Фортуни: "${esc(prizeText)}"`,
+      icon:"🎡", ts: nowMs(), by: S.currentId
+    });
+  }catch(e){ console.error(e); }
+
+  launchConfetti();
+  sfxCoin();
+  notifyUser("🎡","Вітаємо з виграшем!", prizeText + " — очікує видачі від мами");
+  toast("Виграш: " + prizeText + " 🎉");
+}
+
+/* ============================================================
+   Render: Profile
+   ============================================================ */
 function renderProfile(root){
   const u = S.users[S.currentId];
   if(!u) return;
@@ -1763,6 +2865,16 @@ function renderProfile(root){
     updateProfile({ name, age, pin });
   });
   wrap.appendChild(form);
+
+  // Notifications toggle
+  const notifCard = el("div","card");
+  const nb = el("button","notify-btn" + (S.notifPerm==="granted"?" granted":""),
+    `<span class="nb-em">${S.notifPerm==="granted"?"🔔":"🔕"}</span>
+     <span style="flex:1;text-align:left;">${S.notifPerm==="granted"?"Сповіщення увімкнено":"Увімкнути сповіщення"}</span>`);
+  nb.addEventListener("click", requestNotifPermission);
+  notifCard.appendChild(nb);
+  notifCard.appendChild(el("div","", `<div style="font-size:12px;color:var(--muted);line-height:1.5;">Сповіщення показуються при нових завданнях, повідомленнях та оцінці мами. Дозволь їх у браузері, щоб не пропустити.</div>`));
+  wrap.appendChild(notifCard);
 
   // Theme picker
   const themeCard = el("div","card");
@@ -1977,6 +3089,8 @@ function init(){
 
   $("#logoutBtn").addEventListener("click", logout);
   $("#installBtnTop").addEventListener("click", triggerInstall);
+  $("#bellBtn").addEventListener("click", requestNotifPermission);
+  $("#fnClose").addEventListener("click", ()=> $("#floatNotif").classList.remove("show"));
 
   // Sound toggle
   const sb = $("#soundBtn");
@@ -1989,6 +3103,12 @@ function init(){
       toast(S.soundOn?"Звук увімкнено 🔊":"Звук вимкнено 🔇");
     });
   }
+
+  // Resize redraw wheel
+  window.addEventListener("resize", ()=>{
+    const c = document.getElementById("wheelCanvas");
+    if(c) drawWheel(c, S.wheelAngle);
+  });
 }
 
 init();
@@ -2000,6 +3120,13 @@ afterData = function(){
     renderLoginProfiles();
     const sel = document.querySelector(".profile-card.selected");
     if(sel) sel.classList.add("selected");
+  }
+  // redraw wheel canvas when in wheel tab
+  if(S.currentId && S.tab === "wheel"){
+    requestAnimationFrame(()=>{
+      const c = document.getElementById("wheelCanvas");
+      if(c) drawWheel(c, S.wheelAngle);
+    });
   }
 };
 </script>
