@@ -1490,11 +1490,11 @@ async function addEvent(text, icon="•"){
 
 /* ---------- Stats helpers ---------- */
 function getStat(id){
-  return S.stats[id] || { points:0, xp:0, quality:0, rework:0, streak:0, wins:0, roundPoints:0, wheelSpins:0 };
+  return S.stats[id] || { points:0, xp:0, quality:0, rework:0, streak:0, wins:0, roundPoints:0, wheelSpins:0, qualityStreak:0 };
 }
 async function ensureStat(id){
   if(S.stats[id]) return;
-  try{ await setDoc(doc(db,"stats",id), {points:0,xp:0,quality:0,rework:0,streak:0,wins:0, wheelSpins:0}, {merge:true}); }catch(e){}
+  try{ await setDoc(doc(db,"stats",id), {points:0,xp:0,quality:0,rework:0,streak:0,wins:0, wheelSpins:0, qualityStreak:0}, {merge:true}); }catch(e){}
 }
 async function bumpStat(id, patch){
   const ref = doc(db,"stats",id);
