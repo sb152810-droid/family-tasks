@@ -628,7 +628,8 @@
   .wheel-progress-card .goal-fill{background:linear-gradient(90deg,var(--accent),var(--good));}
 </style>
 </head>
-<body>
+
+  <body>
 <div class="app">
   <div id="splash">
     <div class="logo-badge">
@@ -689,7 +690,7 @@
 </div>
 
 <script>
-const APP_VERSION = "2.8-shared-goals-shop";
+const APP_VERSION = "3.0";
 (function checkVersion(){
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.getRegistrations().then(regs => {
@@ -706,7 +707,6 @@ const APP_VERSION = "2.8-shared-goals-shop";
   }
 })();
 </script>
-
 <script type="module">
 const firebaseConfig = {
   apiKey: "AIzaSyCn62kP1H2bna09lbMXqopEBeuRDK0t5n8",
@@ -994,8 +994,7 @@ function systemNotify(title, body){
 }
 
 function notifyUser(emoji, title, text){ showFloatNotif(emoji, title, text); systemNotify(title, text); }
-
-function startListeners(){
+  function startListeners(){
   const usersUnsub = onSnapshot(collection(db,"users"), snap=>{
     const incoming = {};
     snap.forEach(d=>{ incoming[d.id]=d.data(); });
@@ -1132,18 +1131,30 @@ async function bumpStat(id, patch){
   Object.keys(patch).forEach(k=>{ merged[k] = (merged[k]||0) + patch[k]; });
   try{ await setDoc(ref, merged, {merge:true}); }catch(e){ console.error("bumpStat",e); }
 }
+function readStreak(stat){
+  if(!stat) return 0;
+  if(typeof stat.streak === "number") return stat.streak;
+  if(typeof stat.qualityStreak === "number") return stat.qualityStreak;
+  return 0;
+}
 async function setQualityStreak(id, value){
-  try{ await setDoc(doc(db,"stats",id), { qualityStreak: Math.max(0, value) }, {merge:true}); }
-  catch(e){ console.error("setQualityStreak",e); }
+  const v = Math.max(0, value);
+  try{ await setDoc(doc(db,"stats",id), { streak: v, qualityStreak: v }, {merge:true}); }
+  catch(e){
+    console.error("setQualityStreak",e);
+    try{ await setDoc(doc(db,"stats",id), { streak: v }, {merge:true}); }catch(e2){ console.error(e2); }
+  }
 }
 async function incrementQualityStreak(id, delta){
-  try{ await setDoc(doc(db,"stats",id), { qualityStreak: increment(delta) }, {merge:true}); }
-  catch(e){
+  try{
+    await setDoc(doc(db,"stats",id), { streak: increment(delta), qualityStreak: increment(delta) }, {merge:true});
+  }catch(e){
     console.error("incrementQualityStreak", e);
     try{
       const cur = getStat(id);
-      const val = Math.max(0, (Number(cur.qualityStreak)||0) + delta);
-      await setDoc(doc(db,"stats",id), { qualityStreak: val }, {merge:true});
+      const curVal = readStreak(cur);
+      const val = Math.max(0, curVal + delta);
+      await setDoc(doc(db,"stats",id), { streak: val, qualityStreak: val }, {merge:true});
     }catch(e2){ console.error(e2); }
   }
 }
@@ -1750,8 +1761,7 @@ async function startNewRound(){
     toast("Новий раунд розпочато!");
   }catch(e){ console.error(e); toast("Помилка нового раунду"); }
 }
-
-function renderReview(root){
+  function renderReview(root){
   const wrap = el("div","tabpage");
   wrap.appendChild(el("div","section-title","Перевірка завдань"));
   const pending = S.tasks.filter(t=> t.status==="pending");
@@ -1888,7 +1898,7 @@ function renderShop(root){
 
   wrap.appendChild(el("div","section-title","🐷 СПІЛЬНІ ЦІЛІ (СКАРБНИЧКА)"));
   const activeGoals = S.sharedGoals.filter(g => g.active !== false);
-  if(!S.loaded.sharedGoals){
+  if(!S.loaded.sharedGoals && activeGoals.length === 0){
     wrap.appendChild(el("div","loading-inline","<div class='spinner'></div> Завантаження цілей..."));
   }else if(activeGoals.length === 0){
     wrap.appendChild(el("div","empty","Поки немає спільних цілей"));
@@ -2120,8 +2130,7 @@ function renderShopAdminFormAndList(){
   }
   return wrap;
 }
-
-function renderWheelPage(root){
+  function renderWheelPage(root){
   syncDoneQualityToStreak();
 
   const wrap = el("div","tabpage");
@@ -2130,7 +2139,7 @@ function renderWheelPage(root){
   const isSister = SISTER_IDS.includes(S.currentId);
   const isMama = S.currentId === "mama";
   const stat = getStat(S.currentId);
-  const streak = Number(stat.qualityStreak) || 0;
+  const streak = readStreak(stat);
   const canSpin = isMama || streak >= STREAK_TARGET;
   const remaining = Math.max(0, STREAK_TARGET - streak);
 
@@ -2227,7 +2236,7 @@ function renderWheelPage(root){
     if(!isSister && !isMama) return;
 
     const curStat = getStat(S.currentId);
-    const curStreak = Number(curStat.qualityStreak) || 0;
+    const curStreak = readStreak(curStat);
     if(isSister && curStreak < STREAK_TARGET){
       toast(`Потрібно ${STREAK_TARGET} якісних підряд. У тебе: ${curStreak}`);
       return;
