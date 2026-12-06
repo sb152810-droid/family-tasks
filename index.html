@@ -690,7 +690,7 @@
 </div>
 
 <script>
-const APP_VERSION = "3.0";
+const APP_VERSION = "3.4";
 (function checkVersion(){
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.getRegistrations().then(regs => {
@@ -2148,7 +2148,7 @@ function renderShopAdminFormAndList(){
   progCard.innerHTML = `
     <div class="wp-title">Якісних підряд</div>
     <div class="wp-nums">
-      <span>${streak} <small>/ ${STREAK_TARGET}</small></span>
+    <span>${streak} <small>/ ${STREAK_TARGET}</small></span>
       <span style="font-size:13px;color:${canSpin?"var(--good)":"var(--muted)"};font-weight:800;">
         ${canSpin ? "✅ Можна крутити!" : "🔒 Заблоковано"}
       </span>
@@ -2158,11 +2158,21 @@ function renderShopAdminFormAndList(){
       ${isMama
         ? `Ти мама — можеш крутити колесо для тесту. У сестер: ${streak} / ${STREAK_TARGET} якісних підряд.`
         : (canSpin
-            ? "У тебе накопичено 5 якісних підряд! Крути колесо — спишеться 5."
+            ? "У тебе накопичено 5 якісних підряд! Крути колесо — серія скинеться в 0."
             : `Залишилося ще ${remaining} ${remaining===1?"якісне завдання":"якісних завдань"} поспіль, щоб відкрити колесо.`)}
     </div>
   `;
   wrap.appendChild(progCard);
+
+  const sectors = S.wheelSectors;
+  if(sectors.length === 0){
+    const emptyCard = el("div","card");
+    emptyCard.style.textAlign = "center";
+    emptyCard.innerHTML = `<div style="font-size:32px;margin-bottom:8px;">🎡</div><b>Мама ще не додала призи на колесо</b><div style="color:var(--muted);font-size:13px;margin-top:4px;">Коли мама впише сектори у вкладці «Налаштування колеса», воно з'явиться тут.</div>`;
+    wrap.appendChild(emptyCard);
+    root.appendChild(wrap);
+    return;
+  }
 
   const wheelWrap = el("div","wheel-wrap");
   const stage = el("div","wheel-stage");
@@ -2190,13 +2200,11 @@ function renderShopAdminFormAndList(){
   root.appendChild(wrap);
 
   const ctx = canvas.getContext("2d");
-  const sectors = S.wheelSectors.length ? S.wheelSectors : [
-    {text:"10 балів"},{text:"5 балів"},{text:"Солодощі"},{text:"Обіймашки"},{text:"0 балів"},{text:"20 балів"}
-  ];
   const colors = ["#6d5efc","#ff6bcb","#2ee6a6","#ffcc4d","#ff5d73","#5ce1ff","#b06bff","#f7971e"];
   const n = sectors.length;
 
   function drawWheel(angle){
+    if(!canvas.parentElement) return;
     const size = canvas.parentElement.clientWidth;
     canvas.width = size * devicePixelRatio;
     canvas.height = size * devicePixelRatio;
@@ -2243,16 +2251,26 @@ function renderShopAdminFormAndList(){
     }
 
     if(isSister){
-      await incrementQualityStreak(S.currentId, -STREAK_TARGET);
+      await setStreakBoth(S.currentId, 0);
     }
 
     S.wheelSpinning = true;
     spinBtn.disabled = true;
     sfxWheelTick();
+
+    const winIndex = Math.floor(Math.random() * n);
+    const sectorAngle = (2 * Math.PI) / n;
+    const pointerAngle = 1.5 * Math.PI;
+    const stopBase = pointerAngle - (winIndex + 0.5) * sectorAngle;
     const startAngle = S.wheelAngle;
-    const spinDuration = 3000 + Math.random()*1000;
-    const spins = 5 + Math.random()*3;
-    const targetAngle = startAngle + spins * 2 * Math.PI;
+    const currentMod = ((startAngle % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+    const targetMod = ((stopBase % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+    let delta = targetMod - currentMod;
+    if(delta <= 0) delta += 2 * Math.PI;
+    const spins = 5 + Math.floor(Math.random() * 4);
+    const targetAngle = startAngle + spins * 2 * Math.PI + delta;
+
+    const spinDuration = 3200 + Math.random() * 800;
     const startTime = performance.now();
 
     function animate(now){
@@ -2270,31 +2288,26 @@ function renderShopAdminFormAndList(){
     }
 
     async function finishSpin(){
-      const totalAngle = targetAngle % (2 * Math.PI);
-      const sectorAngle = 2 * Math.PI / n;
-      let idx = Math.floor(totalAngle / sectorAngle);
-      if(idx < 0) idx += n;
-      idx = (n - 1 - idx + n) % n;
-      const sector = sectors[idx];
-      const resultText = sector.text || "0 балів";
+      const sector = sectors[winIndex];
+      const resultText = sector.text || "Приз";
 
       let pointsWon = 0;
       const match = resultText.match(/(\d+)/);
       if(match) pointsWon = parseInt(match[1], 10);
       if(pointsWon > 0){
-        await bumpStat(S.currentId, { points: pointsWon, xp: pointsWon });
-        launchConfetti();
-        sfxCoin();
+        await bumpStat(S.currentId, { points: pointsWon, xp: pointsWon, wheelSpins: 1 });
       }else{
-        sfxSad();
+        await bumpStat(S.currentId, { wheelSpins: 1 });
       }
-      await bumpStat(S.currentId, { wheelSpins: 1 });
+      launchConfetti();
+      sfxCoin();
       await addEvent(`${esc(S.users[S.currentId].name)} крутила колесо: ${esc(resultText)}`, "🎡");
-      toast(`Випало: ${resultText}`);
+      toast(`🎉 Випало: ${resultText}`);
       S.wheelSpinning = false;
-      spinBtn.disabled = false;
       renderPage();
     }
+  });
+
 
     requestAnimationFrame(animate);
   });
