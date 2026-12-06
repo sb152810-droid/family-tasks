@@ -182,7 +182,7 @@
   }
   .role-tag.admin{background:rgba(255,107,203,.18); color:#ffb3e2;}
 
-  /* ===== PIN MODAL (ВИПРАВЛЕНО) ===== */
+  /* ===== PIN MODAL ===== */
   .pin-modal-back{
     position:fixed; inset:0; z-index:9999;
     background:rgba(5,6,18,.78);
@@ -516,21 +516,6 @@
   .install-banner .ib-text{flex:1; font-size:13px; line-height:1.4;}
   .install-banner .ib-text b{display:block; font-size:14px; margin-bottom:2px;}
 
-  /* iOS install hint */
-  .ios-hint{
-    position:fixed; inset:0; z-index:300; background:rgba(5,6,18,.85);
-    backdrop-filter:blur(8px); display:flex; align-items:center; justify-content:center;
-    padding:24px; animation:fadeIn .3s ease;
-  }
-  .ios-hint-card{
-    background:var(--card); border-radius:24px; padding:26px 22px; max-width:340px;
-    text-align:center; border:1px solid var(--border);
-  }
-  .ios-hint-card h3{margin:0 0 10px; font-size:19px;}
-  .ios-hint-card p{margin:0 0 16px; color:var(--muted); font-size:14px; line-height:1.5;}
-  .ios-hint-card .share-icon{font-size:40px; margin-bottom:12px;}
-  .ios-hint-card .arrow{font-size:28px; margin:10px 0; animation:bounce 1.5s infinite;}
-
   .split-row{display:flex; gap:10px;}
   .split-row > *{flex:1;}
 
@@ -766,72 +751,6 @@
   }
   .subtab.active{background:var(--card);color:var(--text);border-color:var(--accent);box-shadow:0 0 0 1px rgba(109,94,252,.3);}
 
-  .wish-form-card{
-    background:var(--card); border:1px solid var(--border);
-    border-radius:var(--radius); padding:16px; margin-bottom:12px;
-    box-shadow:var(--shadow);
-  }
-  .wish-form-card .wf-title{
-    font-weight:800; font-size:15px; margin:0 0 10px;
-  }
-  .emoji-pick-row{
-    display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px;
-  }
-  .emoji-pick{
-    width:42px;height:42px;border-radius:12px;
-    background:var(--card2); border:2px solid var(--border);
-    display:flex; align-items:center; justify-content:center;
-    font-size:22px; transition:transform .12s, border-color .2s;
-  }
-  .emoji-pick:active{transform:scale(.94);}
-  .emoji-pick.selected{border-color:var(--accent); box-shadow:0 0 0 2px rgba(109,94,252,.3);}
-  .wish-type-row{
-    display:flex; gap:8px; margin-bottom:10px;
-  }
-  .wish-type-btn{
-    flex:1; background:var(--card2); border:2px solid var(--border);
-    border-radius:14px; padding:10px 8px; text-align:center;
-    font-size:12px; font-weight:700; color:var(--text);
-    transition:transform .12s, border-color .2s;
-  }
-  .wish-type-btn:active{transform:scale(.96);}
-  .wish-type-btn.selected{border-color:var(--accent); box-shadow:0 0 0 2px rgba(109,94,252,.3);}
-
-  .proposal-card{
-    background:var(--card); border:1px solid var(--border);
-    border-radius:var(--radius); padding:14px; margin-bottom:10px;
-    box-shadow:var(--shadow); animation:cardIn .3s ease;
-  }
-  .proposal-head{display:flex; align-items:flex-start; gap:10px; margin-bottom:8px;}
-  .proposal-emoji{font-size:30px;flex-shrink:0;}
-  .proposal-info{flex:1;min-width:0;}
-  .proposal-title{font-weight:800; font-size:15px; word-break:break-word;}
-  .proposal-meta{font-size:12px;color:var(--muted);margin-top:2px;}
-  .proposal-type-tag{
-    display:inline-block; font-size:11px; font-weight:700; padding:3px 9px;
-    border-radius:8px; margin-top:4px;
-  }
-  .proposal-type-tag.personal{background:rgba(109,94,252,.18); color:var(--accent);}
-  .proposal-type-tag.shared{background:rgba(46,230,166,.18); color:var(--good);}
-  .proposal-status-pill{
-    display:inline-flex; align-items:center; gap:6px;
-    font-size:11px; font-weight:700; padding:4px 10px; border-radius:20px;
-    background:rgba(255,204,77,.15); color:var(--mid);
-    margin-top:6px;
-  }
-  .proposal-price-row{
-    display:flex; gap:8px; align-items:center; margin-top:10px;
-  }
-  .proposal-price-row input{
-    flex:1; padding:10px 12px; border-radius:12px;
-    background:var(--card2); color:var(--text);
-    border:1px solid var(--border); font-size:14px;
-  }
-  .proposal-price-row input:focus{border-color:var(--accent);}
-  .proposal-actions{display:flex; gap:8px; margin-top:8px; flex-wrap:wrap;}
-  .proposal-actions .btn{flex:1; min-width:100px;}
-
-  /* ===== Wheel progress (new) ===== */
   .wheel-progress-card{
     width:100%;
     background:var(--card); border:1px solid var(--border);
@@ -934,7 +853,7 @@
 /* ============================================================
    АВТООНОВЛЕННЯ ДОДАТКУ
    ============================================================ */
-const APP_VERSION = "2.5-quality-streak-wheel";
+const APP_VERSION = "2.6-credit-done-quality";
 (function checkVersion(){
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.getRegistrations().then(regs => {
@@ -1063,7 +982,9 @@ const S = {
   seenProposalIds: new Set(),
   wheelSpinning: false,
   wheelAngle: 0,
-  floatTimer: null
+  floatTimer: null,
+  creditedTaskIds: new Set(),
+  creditSyncRunning: false
 };
 
 /* ---------- Helpers ---------- */
@@ -1120,6 +1041,7 @@ const LS_LOGGED_ID = "loggedUserId";
 const LS_SOUND = "familyTracker.soundOn";
 const LS_THEME = "familyTracker.theme";
 const LS_NOTIF = "familyTracker.notifSeen";
+const LS_CREDITED_TASKS = "familyTracker.creditedTaskIds";
 function saveLogin(id){ try{ localStorage.setItem(LS_KEY, id); localStorage.setItem(LS_LOGGED_ID, id); }catch(e){} }
 function loadLogin(){ try{ return localStorage.getItem(LS_LOGGED_ID) || localStorage.getItem(LS_KEY); }catch(e){ return null; } }
 function clearLogin(){ try{ localStorage.removeItem(LS_KEY); localStorage.removeItem(LS_LOGGED_ID); }catch(e){} }
@@ -1130,6 +1052,19 @@ function saveTheme(id){ try{ localStorage.setItem(LS_THEME, id); }catch(e){} }
 function loadSeenIds(){ try{ const raw=localStorage.getItem(LS_NOTIF); return raw?JSON.parse(raw):[]; }catch(e){ return []; } }
 function saveSeenIds(){ try{ localStorage.setItem(LS_NOTIF, JSON.stringify([...S.seenNotifIds].slice(-200))); }catch(e){} }
 
+function loadCreditedTaskIds(){
+  try{
+    const raw = localStorage.getItem(LS_CREDITED_TASKS);
+    return raw ? JSON.parse(raw) : [];
+  }catch(e){ return []; }
+}
+function saveCreditedTaskIds(){
+  try{
+    // Обмежуємо до останніх 2000 ID, щоб не роздувати localStorage
+    localStorage.setItem(LS_CREDITED_TASKS, JSON.stringify([...S.creditedTaskIds].slice(-2000)));
+  }catch(e){}
+}
+
 function applyTheme(id){
   document.documentElement.setAttribute("data-theme", id);
   saveTheme(id);
@@ -1137,6 +1072,7 @@ function applyTheme(id){
 applyTheme(loadTheme());
 S.soundOn = loadSound();
 loadSeenIds().forEach(id => S.seenNotifIds.add(id));
+loadCreditedTaskIds().forEach(id => S.creditedTaskIds.add(id));
 
 /* ---------- Sound (Web Audio API) ---------- */
 let audioCtx = null;
@@ -1358,6 +1294,8 @@ function startListeners(){
     S.tasks = arr;
     S.loaded.tasks = true;
     afterData();
+    // Після отримання завдань — зарахувати вже виконані якісні у qualityStreak
+    syncDoneQualityToStreak();
   }, err=>{ console.error("tasks",err); });
 
   const eventsUnsub = onSnapshot(query(collection(db,"events"), orderBy("ts","desc"), limit(50)), snap=>{
@@ -1544,6 +1482,66 @@ async function setQualityStreak(id, value){
   try{ await setDoc(ref, { qualityStreak: Math.max(0, value) }, {merge:true}); }catch(e){ console.error("setQualityStreak",e); }
 }
 
+/* Атомарний інкремент qualityStreak через Firestore increment() */
+async function setQualityStreakFromDelta(id, delta){
+  const ref = doc(db,"stats",id);
+  try{
+    await setDoc(ref, { qualityStreak: increment(delta) }, {merge:true});
+  }catch(e){
+    console.error("setQualityStreakFromDelta", e);
+    try{
+      const cur = getStat(id);
+      const val = Math.max(0, (Number(cur.qualityStreak)||0) + delta);
+      await setDoc(ref, { qualityStreak: val }, {merge:true});
+    }catch(e2){ console.error(e2); }
+  }
+}
+
+/* ============================================================
+   ЗАРАХУВАННЯ ВЖЕ ВИКОНАНИХ ЯКІСНИХ ЗАВДАНЬ У qualityStreak
+   ============================================================ */
+async function syncDoneQualityToStreak(){
+  if(S.creditSyncRunning) return;
+  if(!S.loaded.tasks) return;
+  if(!S.tasks || S.tasks.length === 0) return;
+  S.creditSyncRunning = true;
+  try{
+    // Групуємо нові (ще не зараховані) виконані якісні завдання по сестрах
+    const perSister = {};
+    S.tasks.forEach(t=>{
+      if(!t || !t.id) return;
+      if(t.status !== "done") return;
+      if(Number(t.quality) !== 1) return;
+      if(!SISTER_IDS.includes(t.assignee)) return;
+      if(S.creditedTaskIds.has(t.id)) return;
+      if(!perSister[t.assignee]) perSister[t.assignee] = [];
+      perSister[t.assignee].push(t.id);
+    });
+
+    let creditedTotal = 0;
+    for(const sisterId of Object.keys(perSister)){
+      const ids = perSister[sisterId];
+      if(ids.length === 0) continue;
+      // Один атомарний інкремент на всю кількість
+      await setQualityStreakFromDelta(sisterId, ids.length);
+      ids.forEach(id => S.creditedTaskIds.add(id));
+      creditedTotal += ids.length;
+    }
+
+    if(creditedTotal > 0){
+      saveCreditedTaskIds();
+      // Оновлюємо сторінку, якщо зараз відкрите колесо
+      if(S.tab === "wheel" && S.currentId){
+        renderPage();
+      }
+    }
+  }catch(e){
+    console.error("syncDoneQualityToStreak", e);
+  }finally{
+    S.creditSyncRunning = false;
+  }
+}
+
 /* ---------- Автоматичний вхід ---------- */
 function tryAutoLogin(){
   if(S.currentId) return;
@@ -1584,7 +1582,7 @@ function renderLoginProfiles(){
 }
 
 /* ============================================================
-   PIN MODAL (ВИПРАВЛЕНО)
+   PIN MODAL
    ============================================================ */
 let pinBuf = "";
 let pinTarget = null;
@@ -1702,6 +1700,8 @@ function loginAs(id, silent=false){
   pinBuf = ""; pinTarget = null;
   renderMain();
   if(!silent) sfxClick();
+  // Після входу — синхронізувати якісні завдання у qualityStreak
+  syncDoneQualityToStreak();
 }
 
 function logout(){
@@ -2033,7 +2033,6 @@ function renderAdmin(root){
   wrap.appendChild(renderStatusBar());
   wrap.appendChild(renderMomMessagesBlock());
 
-  /* ===== ШТРАФИ (ВИПРАВЛЕНО/ДОДАНО) ===== */
   wrap.appendChild(el("div","section-title","⚠️ Виписати штраф"));
   const fineCard = el("div","card");
   fineCard.innerHTML = `
@@ -2182,7 +2181,6 @@ async function reviewTask(t, mult){
     if(mult > 0){
       const pts = Math.round((t.points||0) * mult);
       await bumpStat(assigneeId, { points: pts, xp: pts, quality: mult===1?1:0, rework: mult===0.5?1:0 });
-      // qualityStreak: +1 за якісно, 0 за "так собі"
       if(mult === 1){
         await setQualityStreakFromDelta(assigneeId, +1);
       }else{
@@ -2195,6 +2193,11 @@ async function reviewTask(t, mult){
         reviewedAt: nowMs(),
         reviewedBy: S.currentId
       });
+      // Позначаємо завдання як зараховане в серію (щоб syncDoneQualityToStreak не додав його повторно)
+      if(mult === 1){
+        S.creditedTaskIds.add(t.id);
+        saveCreditedTaskIds();
+      }
       await addEvent(`Мама оцінила "${esc(taskTitle)}" — ${mult===1?"якісно":"так собі"} (+${pts} балів)`, "⭐");
       sfxCoin();
       launchConfetti();
@@ -2206,7 +2209,6 @@ async function reviewTask(t, mult){
         reviewedBy: S.currentId
       });
       await bumpStat(assigneeId, { rework: 1 });
-      // Переробка — скидаємо qualityStreak
       await setQualityStreak(assigneeId, 0);
       await addEvent(`Мама повернула "${esc(taskTitle)}" на переробку`, "❌");
       sfxSad();
@@ -2216,22 +2218,6 @@ async function reviewTask(t, mult){
   }catch(e){
     console.error(e);
     toast("Помилка оцінки");
-  }
-}
-
-/* Атомарний інкремент qualityStreak через Firestore increment() */
-async function setQualityStreakFromDelta(id, delta){
-  const ref = doc(db,"stats",id);
-  try{
-    await setDoc(ref, { qualityStreak: increment(delta) }, {merge:true});
-  }catch(e){
-    console.error("setQualityStreakFromDelta", e);
-    // Fallback: ручний перерахунок
-    try{
-      const cur = getStat(id);
-      const val = Math.max(0, (Number(cur.qualityStreak)||0) + delta);
-      await setDoc(ref, { qualityStreak: val }, {merge:true});
-    }catch(e2){ console.error(e2); }
   }
 }
 
@@ -2286,7 +2272,7 @@ async function startNewRound(){
 }
 
 /* ============================================================
-   Render: Review (перевірка) — заглушка, якщо потрібно
+   Render: Review (перевірка)
    ============================================================ */
 function renderReview(root){
   const wrap = el("div","tabpage");
@@ -2426,19 +2412,16 @@ function renderShop(root){
   const wrap = el("div","tabpage");
   wrap.appendChild(installBanner());
 
-  // Баланс
   const stat = getStat(S.currentId);
   const balance = stat.points || 0;
   wrap.appendChild(el("div","balance-chip", `💰 ${balance} балів`));
 
-  // ===== СПІЛЬНІ ЦІЛІ (СКАРБНИЧКА) =====
   wrap.appendChild(el("div","section-title","🐷 Спільні цілі (Скарбничка)"));
   const activeGoals = S.sharedGoals.filter(g => g.active !== false);
   if(activeGoals.length === 0){
     wrap.appendChild(el("div","empty","Поки немає спільних цілей"));
   }else{
     activeGoals.forEach(goal=>{
-      // Безпечні числа
       const current = Number(goal.current) || 0;
       const target = Number(goal.target) || 1;
       const pct = Math.min(100, Math.round((current / target) * 100));
@@ -2462,7 +2445,6 @@ function renderShop(root){
           <span>${pct}%</span>
         </div>
       `;
-      // Кнопка "Скинутися" для сестер
       if(SISTER_IDS.includes(S.currentId) && goal.active !== false && current < target){
         const contributeBtn = el("button","btn primary block","💰 Скинутися");
         contributeBtn.style.marginTop = "10px";
@@ -2475,11 +2457,9 @@ function renderShop(root){
           if((myStat.points || 0) < val){ toast("Недостатньо балів на балансі"); return; }
           try{
             await bumpStat(S.currentId, { points: -val });
-            // Атомарний інкремент current через setDoc + increment
             await setDoc(doc(db,"sharedGoals", goal.id), {
               current: increment(val)
             }, {merge:true});
-            // Додаємо запис у purchases для історії
             await addDoc(collection(db,"purchases"), {
               prizeId: goal.id,
               prizeName: goal.title,
@@ -2497,7 +2477,6 @@ function renderShop(root){
         });
         card.appendChild(contributeBtn);
       }
-      // Кнопка для мами
       if(S.currentId === "mama" && isDone && goal.active !== false){
         const completeBtn = el("button","btn good block","✅ Виконано / Видано");
         completeBtn.style.marginTop = "10px";
@@ -2516,7 +2495,6 @@ function renderShop(root){
     });
   }
 
-  // ===== МАГАЗИН ПРИЗІВ =====
   wrap.appendChild(el("div","section-title","🎁 Магазин призів"));
   if(S.prizes.length === 0){
     wrap.appendChild(el("div","empty","Мама ще не додала призи"));
@@ -2540,7 +2518,6 @@ function renderShop(root){
     wrap.appendChild(grid);
   }
 
-  // ===== ІСТОРІЯ ПОКУПОК =====
   wrap.appendChild(el("div","section-title","📜 Останні покупки"));
   if(S.purchases.length === 0){
     wrap.appendChild(el("div","empty","Покупок ще немає"));
@@ -2621,7 +2598,6 @@ function renderShopAdminFormAndList(){
     }catch(e){ console.error(e); toast("Помилка"); }
   });
 
-  // Спільні цілі — створення (для мами)
   wrap.appendChild(el("div","section-title","🐷 Створити спільну ціль"));
   const goalForm = el("div","card");
   goalForm.innerHTML = `
@@ -2656,7 +2632,6 @@ function renderShopAdminFormAndList(){
     }catch(e){ console.error(e); toast("Помилка"); }
   });
 
-  // Список призів
   wrap.appendChild(el("div","section-title","Призи в магазині"));
   if(S.prizes.length === 0){
     wrap.appendChild(el("div","empty","Призів ще немає"));
@@ -2687,14 +2662,12 @@ function renderShopAdminFormAndList(){
     });
   }
 
-  // Список спільних цілей
   wrap.appendChild(el("div","section-title","Активні спільні цілі"));
   const activeGoals = S.sharedGoals.filter(g=>g.active !== false);
   if(activeGoals.length === 0){
     wrap.appendChild(el("div","empty","Немає активних цілей"));
   }else{
     activeGoals.forEach(g=>{
-      // Безпечні числа
       const current = Number(g.current) || 0;
       const target = Number(g.target) || 1;
       const pct = Math.min(100, Math.round((current / target) * 100));
@@ -2744,9 +2717,12 @@ function renderShopAdminFormAndList(){
 }
 
 /* ============================================================
-   Render: Wheel (НОВА ЛОГІКА — qualityStreak)
+   Render: Wheel (qualityStreak логіка)
    ============================================================ */
 function renderWheelPage(root){
+  // Перед відкриттям колеса — синхронізувати якісні завдання
+  syncDoneQualityToStreak();
+
   const wrap = el("div","tabpage");
   wrap.appendChild(el("div","section-title","🎡 Колесо Фортуни"));
 
@@ -2757,7 +2733,6 @@ function renderWheelPage(root){
   const canSpin = isMama || streak >= STREAK_TARGET;
   const remaining = Math.max(0, STREAK_TARGET - streak);
 
-  // ===== Картка прогресу =====
   const progCard = el("div","wheel-progress-card" + (canSpin ? " ready" : ""));
   const pct = Math.min(100, Math.round((streak / STREAK_TARGET) * 100));
   progCard.innerHTML = `
@@ -2781,7 +2756,6 @@ function renderWheelPage(root){
   `;
   wrap.appendChild(progCard);
 
-  // ===== Колесо =====
   const wheelWrap = el("div","wheel-wrap");
   const stage = el("div","wheel-stage");
   const canvas = el("canvas");
@@ -2807,7 +2781,6 @@ function renderWheelPage(root){
   wrap.appendChild(wheelWrap);
   root.appendChild(wrap);
 
-  // Малюємо колесо
   const ctx = canvas.getContext("2d");
   const sectors = S.wheelSectors.length ? S.wheelSectors : [
     {text:"10 балів"},{text:"5 балів"},{text:"Солодощі"},{text:"Обіймашки"},{text:"0 балів"},{text:"20 балів"}
@@ -2836,7 +2809,6 @@ function renderWheelPage(root){
       ctx.strokeStyle = "rgba(255,255,255,.3)";
       ctx.lineWidth = 2;
       ctx.stroke();
-      // Текст
       ctx.save();
       ctx.translate(cx,cy);
       ctx.rotate(start + Math.PI/n);
@@ -2855,7 +2827,6 @@ function renderWheelPage(root){
     if(S.wheelSpinning) return;
     if(!isSister && !isMama) return;
 
-    // Перевірка для сестер: qualityStreak >= 5
     const curStat = getStat(S.currentId);
     const curStreak = Number(curStat.qualityStreak) || 0;
     if(isSister && curStreak < STREAK_TARGET){
@@ -2863,7 +2834,6 @@ function renderWheelPage(root){
       return;
     }
 
-    // Списуємо 5 у сестер
     if(isSister){
       await setQualityStreakFromDelta(S.currentId, -STREAK_TARGET);
     }
@@ -2921,7 +2891,6 @@ function renderWheelPage(root){
     requestAnimationFrame(animate);
   });
 
-  // Для мами — налаштування колеса
   if(isMama){
     wrap.appendChild(el("div","section-title","Налаштування колеса"));
     wrap.appendChild(renderWheelAdminSettings());
@@ -3051,7 +3020,6 @@ function renderProfile(root){
     }catch(e){ console.error(e); toast("Помилка"); }
   });
 
-  // Зміна PIN
   const pinForm = el("div","card");
   pinForm.innerHTML = `
     <div class="field"><label>Новий PIN (4 цифри)</label><input id="pfPin" type="tel" maxlength="4" placeholder="••••"/></div>
@@ -3071,7 +3039,6 @@ function renderProfile(root){
     }catch(e){ console.error(e); toast("Помилка"); }
   });
 
-  // Теми
   wrap.appendChild(el("div","section-title","Тема оформлення"));
   const themeGrid = el("div","theme-grid");
   THEMES.forEach(t=>{
@@ -3090,7 +3057,6 @@ function renderProfile(root){
   });
   wrap.appendChild(themeGrid);
 
-  // Фони
   wrap.appendChild(el("div","section-title","Фон профілю"));
   const gallery = el("div","gallery");
   BACKGROUNDS.forEach(bg=>{
@@ -3109,14 +3075,12 @@ function renderProfile(root){
   });
   wrap.appendChild(gallery);
 
-  // Сповіщення
   const notifBtn = el("button","notify-btn"+(S.notifPerm==="granted"?" granted":""), 
     `<span class="nb-em">🔔</span> ${S.notifPerm==="granted"?"Сповіщення увімкнено":"Увімкнути сповіщення"}`);
   notifBtn.style.marginTop = "16px";
   notifBtn.addEventListener("click", requestNotifPermission);
   wrap.appendChild(notifBtn);
 
-  // Вихід
   const logoutBtn = el("button","btn bad block","🚪 Вийти з профілю");
   logoutBtn.style.marginTop = "12px";
   logoutBtn.addEventListener("click", ()=>{
