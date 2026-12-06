@@ -707,7 +707,7 @@
 </div>
 
 <script>
-const APP_VERSION = "3.7";
+const APP_VERSION = "3.8";
 (function checkVersion(){
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.getRegistrations().then(regs => {
@@ -1362,6 +1362,7 @@ function afterData(){
     else av.textContent = (u.name||"?").trim().charAt(0).toUpperCase();
     applyBackground(u.bg);
   }
+  if(S.wheelSpinning) return;
   renderPage();
 }
 
@@ -1435,6 +1436,7 @@ function renderPage(){
     content.innerHTML = `<div class="loading-inline"><div class="spinner"></div> Завантаження...</div>`;
     return;
   }
+  if(S.wheelSpinning && S.tab === "wheel") return;
   const map = { admin: renderAdmin, review: renderReview, shop: renderShop, mine: renderMyTasks,
     other: renderSisterTasks, compete: renderCompete, wheel: renderWheelPage, profile: renderProfile };
   const fn = map[S.tab] || renderMyTasks;
@@ -2275,12 +2277,6 @@ function renderShopAdminFormAndList(){
     if(isSister && liveStreak < STREAK_TARGET){
       toast(`Потрібно ${STREAK_TARGET} якісних підряд. У тебе: ${liveStreak}`);
       return;
-    }
-
-    if(isSister){
-      const nextStreak = Math.max(0, liveStreak - STREAK_TARGET);
-      try{ await setDoc(doc(db,"stats",S.currentId), { streak: nextStreak, qualityStreak: nextStreak }, {merge:true}); }
-      catch(e){ console.error("wheel streak reset", e); }
     }
 
     S.wheelSpinning = true;
