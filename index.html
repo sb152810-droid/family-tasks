@@ -830,6 +830,34 @@
   .proposal-price-row input:focus{border-color:var(--accent);}
   .proposal-actions{display:flex; gap:8px; margin-top:8px; flex-wrap:wrap;}
   .proposal-actions .btn{flex:1; min-width:100px;}
+
+  /* ===== Wheel progress (new) ===== */
+  .wheel-progress-card{
+    width:100%;
+    background:var(--card); border:1px solid var(--border);
+    border-radius:var(--radius); padding:16px; margin-bottom:14px;
+    box-shadow:var(--shadow);
+  }
+  .wheel-progress-card .wp-title{
+    font-size:13px; font-weight:800; color:var(--muted);
+    text-transform:uppercase; letter-spacing:.5px; margin-bottom:10px;
+  }
+  .wheel-progress-card .wp-nums{
+    display:flex; justify-content:space-between; align-items:baseline;
+    font-weight:900; font-size:20px; margin-bottom:8px;
+  }
+  .wheel-progress-card .wp-nums small{font-size:13px; color:var(--muted); font-weight:700;}
+  .wheel-progress-card .wp-hint{
+    font-size:12px; color:var(--muted); margin-top:8px; line-height:1.4;
+  }
+  .wheel-progress-card.ready{
+    border-color:var(--good);
+    box-shadow:0 0 0 1px rgba(46,230,166,.4), var(--shadow);
+  }
+  .wheel-progress-card .goal-progress{height:12px; margin:0;}
+  .wheel-progress-card .goal-fill{
+    background:linear-gradient(90deg,var(--accent),var(--good));
+  }
 </style>
 </head>
 <body>
@@ -906,7 +934,7 @@
 /* ============================================================
    АВТООНОВЛЕННЯ ДОДАТКУ
    ============================================================ */
-const APP_VERSION = "2.4-shared-goals-shop";
+const APP_VERSION = "2.5-quality-streak-wheel";
 (function checkVersion(){
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.getRegistrations().then(regs => {
@@ -1509,6 +1537,11 @@ async function spendStreak(id, amount){
   const cur = getStat(id);
   const newStreak = Math.max(0, (cur.streak || 0) - amount);
   try{ await setDoc(ref, { streak: newStreak }, {merge:true}); }catch(e){ console.error("spendStreak",e); }
+}
+
+async function setQualityStreak(id, value){
+  const ref = doc(db,"stats",id);
+  try{ await setDoc(ref, { qualityStreak: Math.max(0, value) }, {merge:true}); }catch(e){ console.error("setQualityStreak",e); }
 }
 
 /* ---------- Автоматичний вхід ---------- */
@@ -2149,6 +2182,12 @@ async function reviewTask(t, mult){
     if(mult > 0){
       const pts = Math.round((t.points||0) * mult);
       await bumpStat(assigneeId, { points: pts, xp: pts, quality: mult===1?1:0, rework: mult===0.5?1:0 });
+      // qualityStreak: +1 за якісно, 0 за "так собі"
+      if(mult === 1){
+        await setQualityStreakFromDelta(assigneeId, +1);
+      }else{
+        await setQualityStreak(assigneeId, 0);
+      }
       await updateDoc(doc(db,"tasks",t.id), {
         status: "done",
         quality: mult,
@@ -2167,6 +2206,8 @@ async function reviewTask(t, mult){
         reviewedBy: S.currentId
       });
       await bumpStat(assigneeId, { rework: 1 });
+      // Переробка — скидаємо qualityStreak
+      await setQualityStreak(assigneeId, 0);
       await addEvent(`Мама повернула "${esc(taskTitle)}" на переробку`, "❌");
       sfxSad();
     }
@@ -2175,6 +2216,22 @@ async function reviewTask(t, mult){
   }catch(e){
     console.error(e);
     toast("Помилка оцінки");
+  }
+}
+
+/* Атомарний інкремент qualityStreak через Firestore increment() */
+async function setQualityStreakFromDelta(id, delta){
+  const ref = doc(db,"stats",id);
+  try{
+    await setDoc(ref, { qualityStreak: increment(delta) }, {merge:true});
+  }catch(e){
+    console.error("setQualityStreakFromDelta", e);
+    // Fallback: ручний перерахунок
+    try{
+      const cur = getStat(id);
+      const val = Math.max(0, (Number(cur.qualityStreak)||0) + delta);
+      await setDoc(ref, { qualityStreak: val }, {merge:true});
+    }catch(e2){ console.error(e2); }
   }
 }
 
@@ -2381,8 +2438,13 @@ function renderShop(root){
     wrap.appendChild(el("div","empty","Поки немає спільних цілей"));
   }else{
     activeGoals.forEach(goal=>{
-      const card = el("div","goal-card" + (goal.current >= goal.target ? " done" : ""));
-      const pct = Math.min(100, Math.round((goal.current / goal.target) * 100));
+      // Безпечні числа
+      const current = Number(goal.current) || 0;
+      const target = Number(goal.target) || 1;
+      const pct = Math.min(100, Math.round((current / target) * 100));
+      const isDone = current >= target;
+
+      const card = el("div","goal-card" + (isDone ? " done" : ""));
       card.innerHTML = `
         <div class="goal-head">
           <div class="goal-emoji">${goal.emoji || "🎯"}</div>
@@ -2391,17 +2453,17 @@ function renderShop(root){
             <div class="goal-sub">${esc(goal.desc || "")}</div>
           </div>
         </div>
-        ${goal.current >= goal.target ? '<div class="goal-done-tag">✅ Ціль досягнута!</div>' : ''}
+        ${isDone ? '<div class="goal-done-tag">✅ Ціль досягнута!</div>' : ''}
         <div class="goal-progress">
           <div class="goal-fill" style="width:${pct}%"></div>
         </div>
         <div class="goal-nums">
-          <span>${goal.current} / ${goal.target} балів</span>
+          <span>${current} / ${target} балів</span>
           <span>${pct}%</span>
         </div>
       `;
-      // Кнопки для сестер
-      if(SISTER_IDS.includes(S.currentId) && goal.active !== false && goal.current < goal.target){
+      // Кнопка "Скинутися" для сестер
+      if(SISTER_IDS.includes(S.currentId) && goal.active !== false && current < target){
         const contributeBtn = el("button","btn primary block","💰 Скинутися");
         contributeBtn.style.marginTop = "10px";
         contributeBtn.addEventListener("click", async ()=>{
@@ -2413,10 +2475,10 @@ function renderShop(root){
           if((myStat.points || 0) < val){ toast("Недостатньо балів на балансі"); return; }
           try{
             await bumpStat(S.currentId, { points: -val });
-            await updateDoc(doc(db,"sharedGoals", goal.id), {
-              current: increment(val),
-              contributors: increment ? null : null // просто залишаємо
-            });
+            // Атомарний інкремент current через setDoc + increment
+            await setDoc(doc(db,"sharedGoals", goal.id), {
+              current: increment(val)
+            }, {merge:true});
             // Додаємо запис у purchases для історії
             await addDoc(collection(db,"purchases"), {
               prizeId: goal.id,
@@ -2435,8 +2497,8 @@ function renderShop(root){
         });
         card.appendChild(contributeBtn);
       }
-      // Кнопки для мами
-      if(S.currentId === "mama" && goal.current >= goal.target && goal.active !== false){
+      // Кнопка для мами
+      if(S.currentId === "mama" && isDone && goal.active !== false){
         const completeBtn = el("button","btn good block","✅ Виконано / Видано");
         completeBtn.style.marginTop = "10px";
         completeBtn.addEventListener("click", async ()=>{
@@ -2632,8 +2694,13 @@ function renderShopAdminFormAndList(){
     wrap.appendChild(el("div","empty","Немає активних цілей"));
   }else{
     activeGoals.forEach(g=>{
+      // Безпечні числа
+      const current = Number(g.current) || 0;
+      const target = Number(g.target) || 1;
+      const pct = Math.min(100, Math.round((current / target) * 100));
+      const isDone = current >= target;
+
       const card = el("div","task");
-      const pct = Math.min(100, Math.round((g.current/g.target)*100));
       card.innerHTML = `
         <div class="task-top">
           <div style="flex:1;">
@@ -2642,11 +2709,11 @@ function renderShopAdminFormAndList(){
             <div class="goal-progress" style="margin-top:6px;">
               <div class="goal-fill" style="width:${pct}%"></div>
             </div>
-            <div style="font-size:12px;color:var(--muted);">${g.current} / ${g.target} балів (${pct}%)</div>
+            <div style="font-size:12px;color:var(--muted);">${current} / ${target} балів (${pct}%)</div>
           </div>
           <div style="display:flex;flex-direction:column;gap:6px;">
             <button class="btn bad small" data-action="delete">🗑</button>
-            ${g.current >= g.target ? '<button class="btn good small" data-action="complete">✅</button>' : ''}
+            ${isDone ? '<button class="btn good small" data-action="complete">✅</button>' : ''}
           </div>
         </div>
       `;
@@ -2677,11 +2744,44 @@ function renderShopAdminFormAndList(){
 }
 
 /* ============================================================
-   Render: Wheel
+   Render: Wheel (НОВА ЛОГІКА — qualityStreak)
    ============================================================ */
 function renderWheelPage(root){
   const wrap = el("div","tabpage");
   wrap.appendChild(el("div","section-title","🎡 Колесо Фортуни"));
+
+  const isSister = SISTER_IDS.includes(S.currentId);
+  const isMama = S.currentId === "mama";
+  const stat = getStat(S.currentId);
+  const streak = Number(stat.qualityStreak) || 0;
+  const canSpin = isMama || streak >= STREAK_TARGET;
+  const remaining = Math.max(0, STREAK_TARGET - streak);
+
+  // ===== Картка прогресу =====
+  const progCard = el("div","wheel-progress-card" + (canSpin ? " ready" : ""));
+  const pct = Math.min(100, Math.round((streak / STREAK_TARGET) * 100));
+  progCard.innerHTML = `
+    <div class="wp-title">Якісних підряд</div>
+    <div class="wp-nums">
+      <span>${streak} <small>/ ${STREAK_TARGET}</small></span>
+      <span style="font-size:13px;color:${canSpin?"var(--good)":"var(--muted)"};font-weight:800;">
+        ${canSpin ? "✅ Можна крутити!" : "🔒 Заблоковано"}
+      </span>
+    </div>
+    <div class="goal-progress">
+      <div class="goal-fill" style="width:${pct}%"></div>
+    </div>
+    <div class="wp-hint">
+      ${isMama
+        ? `Ти мама — можеш крутити колесо для тесту. У сестер: ${streak} / ${STREAK_TARGET} якісних підряд.`
+        : (canSpin
+            ? "У тебе накопичено 5 якісних підряд! Крути колесо — спишеться 5."
+            : `Залишилося ще ${remaining} ${remaining===1?"якісне завдання":"якісних завдань"} поспіль, щоб відкрити колесо.`)}
+    </div>
+  `;
+  wrap.appendChild(progCard);
+
+  // ===== Колесо =====
   const wheelWrap = el("div","wheel-wrap");
   const stage = el("div","wheel-stage");
   const canvas = el("canvas");
@@ -2694,11 +2794,14 @@ function renderWheelPage(root){
   const spinBtn = el("button","btn primary block","🎡 Крутити колесо");
   spinBtn.style.fontSize = "16px";
   spinBtn.style.padding = "16px";
+  if(!canSpin){
+    spinBtn.disabled = true;
+    spinBtn.textContent = `🔒 Потрібно ще ${remaining} якісних`;
+  }
   wheelWrap.appendChild(spinBtn);
 
   const counter = el("div","wheel-counter");
-  const stat = getStat(S.currentId);
-  counter.textContent = `Спроб сьогодні: ${stat.wheelSpins || 0}`;
+  counter.textContent = `Всього спроб: ${stat.wheelSpins || 0}`;
   wheelWrap.appendChild(counter);
 
   wrap.appendChild(wheelWrap);
@@ -2750,16 +2853,19 @@ function renderWheelPage(root){
 
   spinBtn.addEventListener("click", async ()=>{
     if(S.wheelSpinning) return;
-    if(!SISTER_IDS.includes(S.currentId) && S.currentId !== "mama") return;
-    const stat = getStat(S.currentId);
-    const freeSpin = (stat.wheelSpins || 0) < 1;
-    if(!freeSpin){
-      if((stat.points || 0) < 10){
-        toast("Недостатньо балів для спроб (потрібно 10)");
-        return;
-      }
-      if(!confirm("Спробувати ще раз за 10 балів?")) return;
-      await bumpStat(S.currentId, { points: -10 });
+    if(!isSister && !isMama) return;
+
+    // Перевірка для сестер: qualityStreak >= 5
+    const curStat = getStat(S.currentId);
+    const curStreak = Number(curStat.qualityStreak) || 0;
+    if(isSister && curStreak < STREAK_TARGET){
+      toast(`Потрібно ${STREAK_TARGET} якісних підряд. У тебе: ${curStreak}`);
+      return;
+    }
+
+    // Списуємо 5 у сестер
+    if(isSister){
+      await setQualityStreakFromDelta(S.currentId, -STREAK_TARGET);
     }
 
     S.wheelSpinning = true;
@@ -2816,7 +2922,7 @@ function renderWheelPage(root){
   });
 
   // Для мами — налаштування колеса
-  if(S.currentId === "mama"){
+  if(isMama){
     wrap.appendChild(el("div","section-title","Налаштування колеса"));
     wrap.appendChild(renderWheelAdminSettings());
   }
