@@ -690,7 +690,7 @@
 </div>
 
 <script>
-const APP_VERSION = "3.5";
+const APP_VERSION = "3.6";
 (function checkVersion(){
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.getRegistrations().then(regs => {
@@ -1020,10 +1020,9 @@ function notifyUser(emoji, title, text){ showFloatNotif(emoji, title, text); sys
     snap.forEach(d=> arr.push({id:d.id, ...d.data()}));
     arr.sort((a,b)=> (b.createdAt||0)-(a.createdAt||0));
     detectNewTasks(arr);
-       S.tasks = arr;
+    S.tasks = arr;
     S.loaded.tasks = true;
     afterData();
-    // syncDoneQualityToStreak();
   }, err=>{ console.error("tasks",err); });
 
 
@@ -1134,9 +1133,7 @@ async function bumpStat(id, patch){
 }
 function readStreak(stat){
   if(!stat) return 0;
-  if(typeof stat.streak === "number") return stat.streak;
-  if(typeof stat.qualityStreak === "number") return stat.qualityStreak;
-  return 0;
+  return Math.max(Number(stat.streak) || 0, Number(stat.qualityStreak) || 0);
 }
 async function setQualityStreak(id, value){
   const v = Math.max(0, value);
@@ -1323,7 +1320,6 @@ function loginAs(id, silent=false){
   pinBuf = ""; pinTarget = null;
   renderMain();
   if(!silent) sfxClick();
-  syncDoneQualityToStreak();
 }
 
 function logout(){
@@ -2132,24 +2128,22 @@ function renderShopAdminFormAndList(){
   return wrap;
 }
   function renderWheelPage(root){
-  syncDoneQualityToStreak();
-
   const wrap = el("div","tabpage");
   wrap.appendChild(el("div","section-title","🎡 Колесо Фортуни"));
 
   const isSister = SISTER_IDS.includes(S.currentId);
   const isMama = S.currentId === "mama";
   const stat = getStat(S.currentId);
-  const streak = readStreak(stat);
-  const canSpin = isMama || streak >= STREAK_TARGET;
-  const remaining = Math.max(0, STREAK_TARGET - streak);
+  const curStreak = Math.max(Number(stat.streak) || 0, Number(stat.qualityStreak) || 0);
+  const canSpin = isMama || curStreak >= STREAK_TARGET;
+  const remaining = Math.max(0, STREAK_TARGET - curStreak);
 
   const progCard = el("div","wheel-progress-card" + (canSpin ? " ready" : ""));
-  const pct = Math.min(100, Math.round((streak / STREAK_TARGET) * 100));
+  const pct = Math.min(100, Math.round((curStreak / STREAK_TARGET) * 100));
   progCard.innerHTML = `
     <div class="wp-title">Якісних підряд</div>
     <div class="wp-nums">
-    <span>${streak} <small>/ ${STREAK_TARGET}</small></span>
+    <span>${curStreak} <small>/ ${STREAK_TARGET}</small></span>
       <span style="font-size:13px;color:${canSpin?"var(--good)":"var(--muted)"};font-weight:800;">
         ${canSpin ? "✅ Можна крутити!" : "🔒 Заблоковано"}
       </span>
@@ -2157,9 +2151,9 @@ function renderShopAdminFormAndList(){
     <div class="goal-progress"><div class="goal-fill" style="width:${pct}%"></div></div>
     <div class="wp-hint">
       ${isMama
-        ? `Ти мама — можеш крутити колесо для тесту. У сестер: ${streak} / ${STREAK_TARGET} якісних підряд.`
+        ? `Ти мама — можеш крутити колесо для тесту. У сестер: ${curStreak} / ${STREAK_TARGET} якісних підряд.`
         : (canSpin
-            ? "У тебе накопичено 5 якісних підряд! Крути колесо — серія скинеться в 0."
+            ? `У тебе накопичено ${curStreak} якісних підряд! Крути колесо — спишеться 5 балів серії.`
             : `Залишилося ще ${remaining} ${remaining===1?"якісне завдання":"якісних завдань"} поспіль, щоб відкрити колесо.`)}
     </div>
   `;
@@ -2245,14 +2239,15 @@ function renderShopAdminFormAndList(){
     if(!isSister && !isMama) return;
 
     const curStat = getStat(S.currentId);
-    const curStreak = readStreak(curStat);
-    if(isSister && curStreak < STREAK_TARGET){
-      toast(`Потрібно ${STREAK_TARGET} якісних підряд. У тебе: ${curStreak}`);
+    const liveStreak = Math.max(Number(curStat.streak) || 0, Number(curStat.qualityStreak) || 0);
+    if(isSister && liveStreak < STREAK_TARGET){
+      toast(`Потрібно ${STREAK_TARGET} якісних підряд. У тебе: ${liveStreak}`);
       return;
     }
 
     if(isSister){
-      await setStreakBoth(S.currentId, 0);
+      const nextStreak = Math.max(0, liveStreak - STREAK_TARGET);
+      await setDoc(doc(db,"stats",S.currentId), { streak: nextStreak, qualityStreak: nextStreak }, {merge:true});
     }
 
     S.wheelSpinning = true;
@@ -2300,13 +2295,21 @@ function renderShopAdminFormAndList(){
       }else{
         await bumpStat(S.currentId, { wheelSpins: 1 });
       }
+      if(isSister){
+        const freshStat = getStat(S.currentId);
+        const freshStreak = Math.max(Number(freshStat.streak) || 0, Number(freshStat.qualityStreak) || 0);
+        const nextStreak = Math.max(0, freshStreak - STREAK_TARGET);
+        await setDoc(doc(db,"stats",S.currentId), { streak: nextStreak, qualityStreak: nextStreak }, {merge:true});
+      }
       launchConfetti();
       sfxCoin();
       await addEvent(`${esc(S.users[S.currentId].name)} крутила колесо: ${esc(resultText)}`, "🎡");
-            toast(`🎉 Випало: ${resultText}`);
+      toast(`🎉 Випало: ${resultText}`);
       S.wheelSpinning = false;
       renderPage();
     }
+
+    requestAnimationFrame(animate);
   });
 
   if(isMama){
