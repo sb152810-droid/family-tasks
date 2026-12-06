@@ -567,6 +567,23 @@
   }
   .wheel-counter{font-size:13px; font-weight:700; color:var(--muted); text-align:center; padding:6px 0;}
 
+  .wheel-win-card{
+    width:100%; margin-top:8px; padding:18px 16px;
+    background:linear-gradient(135deg,var(--accent),var(--accent2));
+    border-radius:var(--radius); color:#fff; text-align:center;
+    box-shadow:0 14px 40px rgba(109,94,252,.45);
+    animation:cardIn .35s ease; position:relative; overflow:hidden;
+  }
+  .wheel-win-card .wwc-label{font-size:13px; font-weight:700; opacity:.9; text-transform:uppercase; letter-spacing:.5px;}
+  .wheel-win-card .wwc-text{font-size:24px; font-weight:900; margin:8px 0 14px; line-height:1.2; text-shadow:0 2px 10px rgba(0,0,0,.25);}
+  .wheel-win-card .wwc-btn{
+    background:rgba(255,255,255,.22); color:#fff; font-weight:800;
+    border-radius:14px; padding:12px 22px; font-size:15px;
+    border:1px solid rgba(255,255,255,.35);
+    transition:transform .1s, background .2s;
+  }
+  .wheel-win-card .wwc-btn:active{transform:scale(.96); background:rgba(255,255,255,.3);}
+
   .notify-btn{
     display:flex; align-items:center; gap:8px;
     background:var(--card); border:1px solid var(--border);
@@ -690,7 +707,7 @@
 </div>
 
 <script>
-const APP_VERSION = "3.6";
+const APP_VERSION = "3.7";
 (function checkVersion(){
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.getRegistrations().then(regs => {
@@ -792,7 +809,8 @@ const S = {
   notifPerm: (typeof Notification !== "undefined") ? Notification.permission : "denied",
   seenNotifIds: new Set(),
   wheelSpinning: false, wheelAngle: 0, floatTimer: null,
-  creditedTaskIds: new Set(), creditSyncRunning: false
+  creditedTaskIds: new Set(), creditSyncRunning: false,
+  lastWheelWin: null
 };
 
 const $ = (sel, root=document) => root.querySelector(sel);
@@ -2191,6 +2209,20 @@ function renderShopAdminFormAndList(){
   counter.textContent = `Всього спроб: ${stat.wheelSpins || 0}`;
   wheelWrap.appendChild(counter);
 
+  if(S.lastWheelWin){
+    const winCard = el("div","wheel-win-card");
+    winCard.innerHTML = `
+      <div class="wwc-label">🎉 Твій виграш</div>
+      <div class="wwc-text">${esc(S.lastWheelWin)}</div>
+      <button class="wwc-btn" id="wwcDismiss">Забрати / Зрозуміло</button>
+    `;
+    wheelWrap.appendChild(winCard);
+    winCard.querySelector("#wwcDismiss").addEventListener("click", ()=>{
+      S.lastWheelWin = null;
+      winCard.remove();
+    });
+  }
+
   wrap.appendChild(wheelWrap);
   root.appendChild(wrap);
 
@@ -2247,7 +2279,8 @@ function renderShopAdminFormAndList(){
 
     if(isSister){
       const nextStreak = Math.max(0, liveStreak - STREAK_TARGET);
-      await setDoc(doc(db,"stats",S.currentId), { streak: nextStreak, qualityStreak: nextStreak }, {merge:true});
+      try{ await setDoc(doc(db,"stats",S.currentId), { streak: nextStreak, qualityStreak: nextStreak }, {merge:true}); }
+      catch(e){ console.error("wheel streak reset", e); }
     }
 
     S.wheelSpinning = true;
@@ -2287,26 +2320,55 @@ function renderShopAdminFormAndList(){
       const sector = sectors[winIndex];
       const resultText = sector.text || "Приз";
 
-      let pointsWon = 0;
-      const match = resultText.match(/(\d+)/);
-      if(match) pointsWon = parseInt(match[1], 10);
-      if(pointsWon > 0){
-        await bumpStat(S.currentId, { points: pointsWon, xp: pointsWon, wheelSpins: 1 });
-      }else{
-        await bumpStat(S.currentId, { wheelSpins: 1 });
-      }
-      if(isSister){
-        const freshStat = getStat(S.currentId);
-        const freshStreak = Math.max(Number(freshStat.streak) || 0, Number(freshStat.qualityStreak) || 0);
-        const nextStreak = Math.max(0, freshStreak - STREAK_TARGET);
-        await setDoc(doc(db,"stats",S.currentId), { streak: nextStreak, qualityStreak: nextStreak }, {merge:true});
-      }
+      S.lastWheelWin = resultText;
+
+      try{
+        let pointsWon = 0;
+        const match = resultText.match(/(\d+)/);
+        if(match) pointsWon = parseInt(match[1], 10);
+        if(pointsWon > 0){
+          await bumpStat(S.currentId, { points: pointsWon, xp: pointsWon, wheelSpins: 1 });
+        }else{
+          await bumpStat(S.currentId, { wheelSpins: 1 });
+        }
+      }catch(e){ console.error("wheel bumpStat", e); }
+
+      try{
+        if(isSister){
+          const freshStat = getStat(S.currentId);
+          const freshStreak = Math.max(Number(freshStat.streak) || 0, Number(freshStat.qualityStreak) || 0);
+          const nextStreak = Math.max(0, freshStreak - STREAK_TARGET);
+          await setDoc(doc(db,"stats",S.currentId), { streak: nextStreak, qualityStreak: nextStreak }, {merge:true});
+        }
+      }catch(e){ console.error("wheel streak write", e); }
+
+      try{
+        await addDoc(collection(db,"purchases"), {
+          prizeId: "wheel_" + winIndex,
+          prizeName: resultText,
+          prizeEmoji: "🎡",
+          price: 0,
+          byId: S.currentId,
+          byName: S.users[S.currentId]?.name || "Сестра",
+          ts: nowMs(),
+          type: "wheel",
+          status: "pending"
+        });
+      }catch(e){ console.error("wheel purchase", e); }
+
+      try{
+        await addEvent(`${esc(S.users[S.currentId].name)} крутила колесо: ${esc(resultText)}`, "🎡");
+      }catch(e){ console.error("wheel event", e); }
+
       launchConfetti();
       sfxCoin();
-      await addEvent(`${esc(S.users[S.currentId].name)} крутила колесо: ${esc(resultText)}`, "🎡");
       toast(`🎉 Випало: ${resultText}`);
+
       S.wheelSpinning = false;
-      renderPage();
+
+      if(S.tab === "wheel" && S.currentId){
+        renderPage();
+      }
     }
 
     requestAnimationFrame(animate);
