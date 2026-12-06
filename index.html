@@ -689,7 +689,7 @@
 </div>
 
 <script>
-const APP_VERSION = "2.7-quality-streak-wheel-sync";
+const APP_VERSION = "2.8-shared-goals-shop";
 (function checkVersion(){
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.getRegistrations().then(regs => {
@@ -710,7 +710,7 @@ const APP_VERSION = "2.7-quality-streak-wheel-sync";
 <script type="module">
 const firebaseConfig = {
   apiKey: "AIzaSyCn62kP1H2bna09lbMXqopEBeuRDK0t5n8",
-  authDomain: "https://firebaseapp.com",
+  authDomain: "sisters-tasks-18fbc.firebaseapp.com",
   projectId: "sisters-tasks-18fbc",
   storageBucket: "sisters-tasks-18fbc.firebasestorage.app",
   messagingSenderId: "406453361051",
@@ -1863,9 +1863,34 @@ function renderShop(root){
   const balance = stat.points || 0;
   wrap.appendChild(el("div","balance-chip", `💰 ${balance} балів`));
 
-  wrap.appendChild(el("div","section-title","🐷 Спільні цілі (Скарбничка)"));
+  wrap.appendChild(el("div","section-title","🎁 Магазин призів"));
+  if(S.prizes.length === 0){
+    wrap.appendChild(el("div","empty","Мама ще не додала призи"));
+  }else{
+    const grid = el("div","shop-grid");
+    S.prizes.forEach(p=>{
+      const card = el("div","prize-card");
+      card.innerHTML = `
+        <div class="prize-emoji">${p.emoji||"🎁"}</div>
+        <div class="prize-name">${esc(p.name)}</div>
+        <div class="prize-desc">${esc(p.desc||"")}</div>
+        <div class="prize-price">💰 ${p.price}</div>
+      `;
+      const canBuy = SISTER_IDS.includes(S.currentId) && balance >= p.price;
+      const buyBtn = el("button","btn primary block", canBuy ? "🎁 Купити" : (SISTER_IDS.includes(S.currentId) ? "Недостатньо балів" : "Тільки для сестер"));
+      buyBtn.disabled = !canBuy;
+      buyBtn.addEventListener("click", ()=> buyPrize(p));
+      card.appendChild(buyBtn);
+      grid.appendChild(card);
+    });
+    wrap.appendChild(grid);
+  }
+
+  wrap.appendChild(el("div","section-title","🐷 СПІЛЬНІ ЦІЛІ (СКАРБНИЧКА)"));
   const activeGoals = S.sharedGoals.filter(g => g.active !== false);
-  if(activeGoals.length === 0){
+  if(!S.loaded.sharedGoals){
+    wrap.appendChild(el("div","loading-inline","<div class='spinner'></div> Завантаження цілей..."));
+  }else if(activeGoals.length === 0){
     wrap.appendChild(el("div","empty","Поки немає спільних цілей"));
   }else{
     activeGoals.forEach(goal=>{
@@ -1931,29 +1956,6 @@ function renderShop(root){
       }
       wrap.appendChild(card);
     });
-  }
-
-  wrap.appendChild(el("div","section-title","🎁 Магазин призів"));
-  if(S.prizes.length === 0){
-    wrap.appendChild(el("div","empty","Мама ще не додала призи"));
-  }else{
-    const grid = el("div","shop-grid");
-    S.prizes.forEach(p=>{
-      const card = el("div","prize-card");
-      card.innerHTML = `
-        <div class="prize-emoji">${p.emoji||"🎁"}</div>
-        <div class="prize-name">${esc(p.name)}</div>
-        <div class="prize-desc">${esc(p.desc||"")}</div>
-        <div class="prize-price">💰 ${p.price}</div>
-      `;
-      const canBuy = SISTER_IDS.includes(S.currentId) && balance >= p.price;
-      const buyBtn = el("button","btn primary block", canBuy ? "🎁 Купити" : (SISTER_IDS.includes(S.currentId) ? "Недостатньо балів" : "Тільки для сестер"));
-      buyBtn.disabled = !canBuy;
-      buyBtn.addEventListener("click", ()=> buyPrize(p));
-      card.appendChild(buyBtn);
-      grid.appendChild(card);
-    });
-    wrap.appendChild(grid);
   }
 
   wrap.appendChild(el("div","section-title","📜 Останні покупки"));
