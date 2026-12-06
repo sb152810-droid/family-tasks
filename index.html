@@ -2302,14 +2302,10 @@ function renderShopAdminFormAndList(){
       launchConfetti();
       sfxCoin();
       await addEvent(`${esc(S.users[S.currentId].name)} крутила колесо: ${esc(resultText)}`, "🎡");
-      toast(`🎉 Випало: ${resultText}`);
+            toast(`🎉 Випало: ${resultText}`);
       S.wheelSpinning = false;
       renderPage();
     }
-  });
-
-
-    requestAnimationFrame(animate);
   });
 
   if(isMama){
@@ -2317,6 +2313,7 @@ function renderShopAdminFormAndList(){
     wrap.appendChild(renderWheelAdminSettings());
   }
 }
+
 
 function renderWheelAdminSettings(){
   const wrap = el("div","");
