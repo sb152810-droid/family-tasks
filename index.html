@@ -690,7 +690,7 @@
 </div>
 
 <script>
-const APP_VERSION = "3.4";
+const APP_VERSION = "3.5";
 (function checkVersion(){
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.getRegistrations().then(regs => {
@@ -1020,11 +1020,12 @@ function notifyUser(emoji, title, text){ showFloatNotif(emoji, title, text); sys
     snap.forEach(d=> arr.push({id:d.id, ...d.data()}));
     arr.sort((a,b)=> (b.createdAt||0)-(a.createdAt||0));
     detectNewTasks(arr);
-    S.tasks = arr;
+       S.tasks = arr;
     S.loaded.tasks = true;
     afterData();
-    syncDoneQualityToStreak();
+    // syncDoneQualityToStreak();
   }, err=>{ console.error("tasks",err); });
+
 
   const eventsUnsub = onSnapshot(query(collection(db,"events"), orderBy("ts","desc"), limit(50)), snap=>{
     const arr=[]; snap.forEach(d=> arr.push({id:d.id, ...d.data()}));
