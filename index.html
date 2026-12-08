@@ -16,7 +16,7 @@
   OneSignalDeferred.push(async function(OneSignal) {
     await OneSignal.init({
       appId: "637c742b-5611-454d-8e3e-0352fa051c79",
-      serviceWorkerPath: "/family-tasks/OneSignalSDKWorker.js",
+      serviceWorkerPath: "OneSignalSDKWorker.js",
       serviceWorkerParam: { scope: "/family-tasks/" },
       allowLocalhostAsSecureOrigin: true
     });
@@ -731,7 +731,7 @@
 </div>
 
 <script>
-const APP_VERSION = "4.0";
+const APP_VERSION = "4.2";
 (function checkVersion(){
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.getRegistrations().then(regs => {
@@ -992,12 +992,17 @@ async function sendPushToUser(targetUserId, title, message){
 
 function oneSignalLogin(userId){
   if(!userId) return;
+  const idStr = String(userId);
+  if(!/^[a-zA-Z0-9_]+$/.test(idStr)){
+    console.warn("OneSignal.login: non-ASCII id skipped:", idStr);
+    return;
+  }
   window.OneSignalDeferred = window.OneSignalDeferred || [];
   OneSignalDeferred.push(async function(OneSignal) {
     try{
-      await OneSignal.login(String(userId));
+      await OneSignal.login(idStr);
       S.pushLoggedIn = true;
-      console.log("OneSignal logged in as", userId);
+      console.log("OneSignal logged in as", idStr);
     }catch(e){ console.warn("OneSignal login error", e); }
   });
 }
