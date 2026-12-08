@@ -16,7 +16,7 @@
   OneSignalDeferred.push(async function(OneSignal) {
     await OneSignal.init({
       appId: "637c742b-5611-454d-8e3e-0352fa051c79",
-      serviceWorkerPath: "OneSignalSDKWorker.js",
+      serviceWorkerPath: "/family-tasks/OneSignalSDKWorker.js",
       serviceWorkerParam: { scope: "/family-tasks/" },
       allowLocalhostAsSecureOrigin: true
     });
@@ -731,13 +731,14 @@
 </div>
 
 <script>
-const APP_VERSION = "4.2";
+const APP_VERSION = "4.4";
 (function checkVersion(){
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.getRegistrations().then(regs => {
       regs.forEach(async (reg) => {
         try {
-          if (!reg.active?.scriptURL.includes('OneSignalSDKWorker.js')) {
+          const swUrl = reg.active?.scriptURL || reg.installing?.scriptURL || reg.waiting?.scriptURL || "";
+          if (!swUrl.includes('OneSignalSDKWorker.js')) {
             await reg.unregister();
           }
         } catch(e) {}
