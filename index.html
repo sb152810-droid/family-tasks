@@ -731,14 +731,14 @@
 </div>
 
 <script>
-const APP_VERSION = "4.4";
+const APP_VERSION = "5.0";
 (function checkVersion(){
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.getRegistrations().then(regs => {
       regs.forEach(async (reg) => {
         try {
           const swUrl = reg.active?.scriptURL || reg.installing?.scriptURL || reg.waiting?.scriptURL || "";
-          if (!swUrl.includes('OneSignalSDKWorker.js')) {
+          if (!swUrl.includes('OneSignalSDKWorker.js') && !swUrl.includes('OneSignalSDKUpdaterWorker.js')) {
             await reg.unregister();
           }
         } catch(e) {}
@@ -974,7 +974,7 @@ async function sendPushToUser(targetUserId, title, message){
       include_aliases: { external_id: [String(targetUserId)] },
       headings: { en: String(title || "Сімейний Трекер") },
       contents: { en: String(message || "") },
-      url: "sb152810-droid.github.io/family-tasks/"
+      url: "https://github.io/family-tasks/"
     };
     const res = await fetch(ONESIGNAL_PUSH_URL, {
       method: "POST",
@@ -1624,7 +1624,7 @@ async function sendReminder(text){
     notifyUser("📨","Надіслано мамі","Мама отримає твоє нагадування");
     toast("Повідомлення надіслано мамі ✅");
     const senderName = S.users[S.currentId]?.name || "Сестра";
-    sendPushToUser("mama", `Повідомлення від ${senderName} 💬`, text);
+    await sendPushToUser("mama", "Повідомлення від " + senderName + " 💬", text);
   }catch(e){ console.error(e); toast("Помилка надсилання"); }
 }
 
@@ -1821,7 +1821,7 @@ async function reviewTask(t, mult){
       sfxCoin();
       launchConfetti();
       const gradeLabel = mult === 1 ? "🌟 Якісно! +" + pts + " балів" : "⚖️ Так собі +" + pts + " балів";
-      sendPushToUser(assigneeId, "Мама перевірила завдання! ⭐", `${taskTitle}: ${gradeLabel}`);
+      await sendPushToUser(t.assignee, "Мама перевірила завдання! ⭐", taskTitle + ": " + gradeLabel);
     }else{
       await updateDoc(doc(db,"tasks",t.id), {
         status: "rework", rework: true, reviewedAt: nowMs(), reviewedBy: S.currentId
@@ -1830,7 +1830,7 @@ async function reviewTask(t, mult){
       await setQualityStreak(assigneeId, 0);
       await addEvent(`Мама повернула "${esc(taskTitle)}" на переробку`, "❌");
       sfxSad();
-      sendPushToUser(assigneeId, "Мама перевірила завдання! ⭐", `${taskTitle}: ❌ На переробку`);
+      await sendPushToUser(t.assignee, "Мама перевірила завдання! ⭐", taskTitle + ": ❌ На переробку");
     }
     detectReviewNotify(t.id, assigneeId, mult, taskTitle);
     toast("Оцінку збережено");
@@ -1851,7 +1851,7 @@ async function createTask(){
     await addEvent(`Мама створила завдання "${esc(title)}" для ${esc(S.users[assignee]?.name||assignee)} (+${points} балів)`, "📝");
     toast("Завдання створено ✅");
     $("#ntTitle").value = ""; $("#ntDesc").value = ""; $("#ntPoints").value = 10;
-    sendPushToUser(assignee, "Нове завдання від Мами! 📝", `${title} (+${points} балів)`);
+    await sendPushToUser(assignee, "Нове завдання від Мами! 📝", title + " (+" + points + " балів)");
   }catch(e){ console.error(e); toast("Помилка створення завдання"); }
 }
 
@@ -1924,7 +1924,7 @@ function sisterTaskCard(t){
       toast("Завдання надіслано на перевірку ✅");
       sfxCoin();
       const userName = S.users[S.currentId]?.name || "Сестра";
-      sendPushToUser("mama", "Завдання виконано! ✅", `${userName} здала: ${t.title}`);
+      await sendPushToUser("mama", "Завдання виконано! ✅", userName + " здала: " + t.title);
     }catch(e){ console.error(e); toast("Помилка"); }
   });
   card.querySelector("[data-action='later']").addEventListener("click", ()=>{ toast("Нагадаємо пізніше"); });
