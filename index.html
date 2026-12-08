@@ -974,7 +974,7 @@ async function sendPushToUser(targetUserId, title, message){
       include_aliases: { external_id: [String(targetUserId)] },
       headings: { en: String(title || "Сімейний Трекер") },
       contents: { en: String(message || "") },
-      url: "https://github.io"
+      url: "sb152810-droid.github.io/family-tasks/"
     };
     const res = await fetch(ONESIGNAL_PUSH_URL, {
       method: "POST",
