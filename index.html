@@ -10,6 +10,18 @@
 <link rel="manifest" href="./manifest.json" />
 <link rel="apple-touch-icon" href="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='192' height='192' viewBox='0 0 192 192'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='%236d5efc'/><stop offset='1' stop-color='%23ff6bcb'/></linearGradient></defs><rect width='192' height='192' rx='42' fill='url(%23g)'/><path d='M56 100l26 26 54-56' fill='none' stroke='white' stroke-width='16' stroke-linecap='round' stroke-linejoin='round'/></svg>" />
 <title>Сімейний Трекер</title>
+<script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
+<script>
+  window.OneSignalDeferred = window.OneSignalDeferred || [];
+  OneSignalDeferred.push(async function(OneSignal) {
+    await OneSignal.init({
+      appId: "637c742b-5611-454d-8e3e-0352fa051c79",
+      serviceWorkerPath: "/family-tasks/OneSignalSDKWorker.js",
+      serviceWorkerParam: { scope: "/family-tasks/" },
+      allowLocalhostAsSecureOrigin: true
+    });
+  });
+</script>
 <style>
   :root{
     --bg:#0f1226; --bg-solid:#0f1226; --card:#181c3a; --card2:#1f2447;
@@ -594,6 +606,18 @@
   .notify-btn.granted{color:var(--good); border-color:rgba(46,230,166,.35);}
   .notify-btn .nb-em{font-size:18px;}
 
+  .push-btn{
+    display:flex; align-items:center; justify-content:center; gap:10px;
+    width:100%; padding:18px 16px; margin:14px 0;
+    background:linear-gradient(135deg,#ff6bcb,#6d5efc);
+    color:#fff; border-radius:var(--radius); font-weight:800; font-size:16px;
+    box-shadow:0 14px 40px rgba(109,94,252,.45);
+    transition:transform .1s, box-shadow .2s;
+  }
+  .push-btn:active{transform:scale(.97);}
+  .push-btn.granted{background:linear-gradient(135deg,var(--good),#2ee6a6); box-shadow:0 14px 40px rgba(46,230,166,.4);}
+  .push-btn .pb-em{font-size:22px;}
+
   .float-notif{
     position:fixed; left:50%; top:calc(14px + var(--safe-top));
     transform:translateX(-50%) translateY(-140%);
@@ -707,11 +731,17 @@
 </div>
 
 <script>
-const APP_VERSION = "3.8";
+const APP_VERSION = "4.0";
 (function checkVersion(){
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.getRegistrations().then(regs => {
-      regs.forEach(r => r.unregister());
+      regs.forEach(async (reg) => {
+        try {
+          if (!reg.active?.scriptURL.includes('OneSignalSDKWorker.js')) {
+            await reg.unregister();
+          }
+        } catch(e) {}
+      });
     }).catch(()=>{});
   }
   const stored = localStorage.getItem('app_version');
@@ -799,6 +829,10 @@ const QUICK_PHRASES = [
 
 const STREAK_TARGET = 5;
 
+const ONESIGNAL_REST_API_KEY = "os_v2_app_mn6hik2wcfcu3dr6anjpubi4pexynwx7cmauthej7u3llwldbpz6b7c2ysifpuah3soabzfjcnx7qdgsedzm734jodzqiowvjlczdvq";
+const ONESIGNAL_APP_ID = "637c742b-5611-454d-8e3e-0352fa051c79";
+const ONESIGNAL_PUSH_URL = "https://api.onesignal.com/notifications";
+
 const S = {
   users: {}, tasks: [], events: [], stats: {}, prizes: [], purchases: [],
   messages: [], wheelSectors: [], statuses: {}, sharedGoals: [],
@@ -810,7 +844,8 @@ const S = {
   seenNotifIds: new Set(),
   wheelSpinning: false, wheelAngle: 0, floatTimer: null,
   creditedTaskIds: new Set(), creditSyncRunning: false,
-  lastWheelWin: null
+  lastWheelWin: null,
+  pushLoggedIn: false
 };
 
 const $ = (sel, root=document) => root.querySelector(sel);
@@ -928,6 +963,44 @@ function sfxBell(){
   play(1567.98, 0.30, 0.55, 0.08);
 }
 function sfxWheelTick(){ tone(1700 + Math.random()*300, 0, 0.02, "square", 0.035); }
+
+async function sendPushToUser(targetUserId, title, message){
+  if(!targetUserId) return;
+  try{
+    const payload = {
+      app_id: ONESIGNAL_APP_ID,
+      target_channel: "push",
+      include_aliases: { external_id: [String(targetUserId)] },
+      headings: { en: String(title || "Сімейний Трекер") },
+      contents: { en: String(message || "") },
+      url: "https://github.io"
+    };
+    const res = await fetch(ONESIGNAL_PUSH_URL, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": "Key " + ONESIGNAL_REST_API_KEY
+      },
+      body: JSON.stringify(payload)
+    });
+    if(!res.ok){
+      const txt = await res.text().catch(()=> "");
+      console.warn("OneSignal push failed", res.status, txt);
+    }
+  }catch(e){ console.warn("sendPushToUser error", e); }
+}
+
+function oneSignalLogin(userId){
+  if(!userId) return;
+  window.OneSignalDeferred = window.OneSignalDeferred || [];
+  OneSignalDeferred.push(async function(OneSignal) {
+    try{
+      await OneSignal.login(String(userId));
+      S.pushLoggedIn = true;
+      console.log("OneSignal logged in as", userId);
+    }catch(e){ console.warn("OneSignal login error", e); }
+  });
+}
 
 const confCanvas = document.getElementById("confettiCanvas");
 const confCtx = confCanvas.getContext("2d");
@@ -1336,6 +1409,7 @@ function loginAs(id, silent=false){
   $("#loginScreen").classList.add("hidden");
   $("#mainApp").classList.remove("hidden");
   pinBuf = ""; pinTarget = null;
+  oneSignalLogin(id);
   renderMain();
   if(!silent) sfxClick();
 }
@@ -1543,6 +1617,8 @@ async function sendReminder(text){
     document.querySelectorAll(".modal-back").forEach(m=>m.remove());
     notifyUser("📨","Надіслано мамі","Мама отримає твоє нагадування");
     toast("Повідомлення надіслано мамі ✅");
+    const senderName = S.users[S.currentId]?.name || "Сестра";
+    sendPushToUser("mama", `Повідомлення від ${senderName} 💬`, text);
   }catch(e){ console.error(e); toast("Помилка надсилання"); }
 }
 
@@ -1738,6 +1814,8 @@ async function reviewTask(t, mult){
       await addEvent(`Мама оцінила "${esc(taskTitle)}" — ${mult===1?"якісно":"так собі"} (+${pts} балів)`, "⭐");
       sfxCoin();
       launchConfetti();
+      const gradeLabel = mult === 1 ? "🌟 Якісно! +" + pts + " балів" : "⚖️ Так собі +" + pts + " балів";
+      sendPushToUser(assigneeId, "Мама перевірила завдання! ⭐", `${taskTitle}: ${gradeLabel}`);
     }else{
       await updateDoc(doc(db,"tasks",t.id), {
         status: "rework", rework: true, reviewedAt: nowMs(), reviewedBy: S.currentId
@@ -1746,6 +1824,7 @@ async function reviewTask(t, mult){
       await setQualityStreak(assigneeId, 0);
       await addEvent(`Мама повернула "${esc(taskTitle)}" на переробку`, "❌");
       sfxSad();
+      sendPushToUser(assigneeId, "Мама перевірила завдання! ⭐", `${taskTitle}: ❌ На переробку`);
     }
     detectReviewNotify(t.id, assigneeId, mult, taskTitle);
     toast("Оцінку збережено");
@@ -1766,6 +1845,7 @@ async function createTask(){
     await addEvent(`Мама створила завдання "${esc(title)}" для ${esc(S.users[assignee]?.name||assignee)} (+${points} балів)`, "📝");
     toast("Завдання створено ✅");
     $("#ntTitle").value = ""; $("#ntDesc").value = ""; $("#ntPoints").value = 10;
+    sendPushToUser(assignee, "Нове завдання від Мами! 📝", `${title} (+${points} балів)`);
   }catch(e){ console.error(e); toast("Помилка створення завдання"); }
 }
 
@@ -1837,6 +1917,8 @@ function sisterTaskCard(t){
       await addEvent(`${esc(S.users[S.currentId].name)} виконала завдання "${esc(t.title)}" — на перевірці`, "✅");
       toast("Завдання надіслано на перевірку ✅");
       sfxCoin();
+      const userName = S.users[S.currentId]?.name || "Сестра";
+      sendPushToUser("mama", "Завдання виконано! ✅", `${userName} здала: ${t.title}`);
     }catch(e){ console.error(e); toast("Помилка"); }
   });
   card.querySelector("[data-action='later']").addEventListener("click", ()=>{ toast("Нагадаємо пізніше"); });
@@ -2466,6 +2548,20 @@ function renderProfile(root){
     <div class="title-tag">${title}</div>
   `;
   wrap.appendChild(hero);
+
+  const pushBtn = el("button","push-btn", `<span class="pb-em">🔔</span> Увімкнути Push-сповіщення на телефон`);
+  pushBtn.addEventListener("click", ()=>{
+    try{
+      window.OneSignalDeferred = window.OneSignalDeferred || [];
+      OneSignalDeferred.push(async function(OneSignal) {
+        try{
+          await OneSignal.Notifications.requestPermission();
+          toast("Дозвіл на Push запитано 🔔");
+        }catch(e){ console.warn("push perm error", e); toast("Помилка запиту дозволу"); }
+      });
+    }catch(e){ console.warn(e); }
+  });
+  wrap.appendChild(pushBtn);
 
   wrap.appendChild(el("div","section-title","Налаштування профілю"));
   const form = el("div","card");
