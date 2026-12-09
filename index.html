@@ -830,7 +830,6 @@ const QUICK_PHRASES = [
 
 const STREAK_TARGET = 5;
 
-const ONESIGNAL_REST_API_KEY = "os_v2_app_mn6hik2wcfcu3dr6anjpubi4pexynwx7cmauthej7u3llwldbpz6b7c2ysifpuah3soabzfjcnx7qdgsedzm734jodzqiowvjlczdvq";
 const ONESIGNAL_APP_ID = "637c742b-5611-454d-8e3e-0352fa051c79";
 const ONESIGNAL_PUSH_URL = "https://api.onesignal.com/notifications";
 
@@ -965,30 +964,17 @@ function sfxBell(){
 }
 function sfxWheelTick(){ tone(1700 + Math.random()*300, 0, 0.02, "square", 0.035); }
 
-async function sendPushToUser(targetUserId, title, message){
-  if(!targetUserId) return;
-  try{
-    const payload = {
-      app_id: ONESIGNAL_APP_ID,
-      target_channel: "push",
-      include_aliases: { external_id: [String(targetUserId)] },
-      headings: { en: String(title || "Сімейний Трекер") },
-      contents: { en: String(message || "") },
-      url: "https://github.io/family-tasks/"
-    };
-    const res = await fetch(ONESIGNAL_PUSH_URL, {
+async function sendPushToUser(targetUserId, title, message) {
+  if (!targetUserId) return;
+  try {
+    await fetch("https://family-push.pasakalia2.workers.dev/", {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "Authorization": "Key " + ONESIGNAL_REST_API_KEY
-      },
-      body: JSON.stringify(payload)
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ targetUserId, title, message })
     });
-    if(!res.ok){
-      const txt = await res.text().catch(()=> "");
-      console.warn("OneSignal push failed", res.status, txt);
-    }
-  }catch(e){ console.warn("sendPushToUser error", e); }
+  } catch (e) {
+    console.warn("sendPushToUser error", e);
+  }
 }
 
 function oneSignalLogin(userId){
