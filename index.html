@@ -271,6 +271,8 @@
   .status-pill.pending{background:rgba(255,204,77,.15); color:var(--mid);}
   .status-pill.wait{background:rgba(109,94,252,.18); color:var(--accent);}
   .status-pill.done{background:rgba(46,230,166,.15); color:var(--good);}
+  .status-pill.auction{background:rgba(255,107,203,.18); color:var(--accent2);}
+  .status-pill.overdue{background:rgba(255,93,115,.18); color:var(--bad);}
 
   .bottomnav{
     position:fixed; left:0; right:0; bottom:0; z-index:50;
@@ -667,6 +669,35 @@
   .wheel-progress-card.ready{border-color:var(--good); box-shadow:0 0 0 1px rgba(46,230,166,.4), var(--shadow);}
   .wheel-progress-card .goal-progress{height:12px; margin:0;}
   .wheel-progress-card .goal-fill{background:linear-gradient(90deg,var(--accent),var(--good));}
+
+  .auction-card{
+    background:var(--card); border-radius:var(--radius); padding:16px;
+    margin-bottom:12px; border:2px dashed var(--accent2);
+    position:relative; overflow:hidden;
+    box-shadow:0 0 0 1px rgba(255,107,203,.15), var(--shadow);
+    animation:cardIn .3s ease;
+  }
+  .auction-card::before{
+    content:"🔥 АУКЦІОН"; position:absolute; top:12px; right:12px;
+    background:linear-gradient(135deg,var(--accent2),var(--accent));
+    color:#fff; font-size:10px; font-weight:800;
+    padding:4px 8px; border-radius:8px; letter-spacing:.5px;
+  }
+  .auction-card .task-title{padding-right:110px;}
+  .auction-card.overdue{border-color:var(--bad);}
+  .auction-card.overdue::before{content:"⏰ ПРОСТРОЧЕНО"; background:var(--bad);}
+
+  .deadline-chip{
+    display:inline-flex; align-items:center; gap:5px;
+    font-size:11px; font-weight:800; padding:4px 10px; border-radius:12px;
+    background:rgba(109,94,252,.18); color:var(--accent);
+    margin-top:6px;
+  }
+  .deadline-chip.ok{background:rgba(46,230,166,.18); color:var(--good);}
+  .deadline-chip.soon{background:rgba(255,204,77,.18); color:var(--mid);}
+  .deadline-chip.overdue{background:rgba(255,93,115,.18); color:var(--bad);}
+
+  .task.overdue, .task .deadline-chip.overdue ~ *{border-color:var(--bad);}
 </style>
 </head>
 
@@ -731,7 +762,7 @@
 </div>
 
 <script>
-const APP_VERSION = "5.0";
+const APP_VERSION = "5.1";
 (function checkVersion(){
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.getRegistrations().then(regs => {
@@ -830,6 +861,7 @@ const QUICK_PHRASES = [
 
 const STREAK_TARGET = 5;
 
+const ONESIGNAL_REST_API_KEY = "os_v2_app_mn6hik2wcfcu3dr6anjpubi4pexynwx7cmauthej7u3llwldbpz6b7c2ysifpuah3soabzfjcnx7qdgsedzm734jodzqiowvjlczdvq";
 const ONESIGNAL_APP_ID = "637c742b-5611-454d-8e3e-0352fa051c79";
 const ONESIGNAL_PUSH_URL = "https://api.onesignal.com/notifications";
 
@@ -879,6 +911,34 @@ function timeAgo(ts){
   const d = Math.floor(h/24);
   if(d === 1) return "вчора";
   return `${d} дн тому`;
+}
+
+function fmtDateTime(ts){
+  if(!ts) return "";
+  const d = new Date(ts);
+  const dd = String(d.getDate()).padStart(2,"0");
+  const mm = String(d.getMonth()+1).padStart(2,"0");
+  const hh = String(d.getHours()).padStart(2,"0");
+  const mi = String(d.getMinutes()).padStart(2,"0");
+  return `${dd}.${mm} ${hh}:${mi}`;
+}
+
+function deadlineInfo(ts){
+  if(!ts) return null;
+  const diff = ts - nowMs();
+  const abs = Math.abs(diff);
+  const h = Math.floor(abs/3600000);
+  const m = Math.floor((abs%3600000)/60000);
+  let label;
+  if(diff < 0) label = `прострочено на ${h} год ${m} хв`;
+  else if(h < 1) label = `залишилось ${m} хв`;
+  else if(h < 24) label = `залишилось ${h} год ${m} хв`;
+  else label = `залишилось ${Math.floor(h/24)} дн`;
+  let cls;
+  if(diff < 0) cls = "overdue";
+  else if(diff < 3600000*2) cls = "soon";
+  else cls = "ok";
+  return { ts, diff, label, cls, isOverdue: diff < 0, isSoon: diff >= 0 && diff < 3600000*2 };
 }
 
 function defaultUser(p){
@@ -964,17 +1024,30 @@ function sfxBell(){
 }
 function sfxWheelTick(){ tone(1700 + Math.random()*300, 0, 0.02, "square", 0.035); }
 
-async function sendPushToUser(targetUserId, title, message) {
-  if (!targetUserId) return;
-  try {
-    await fetch("https://family-push.pasakalia2.workers.dev/", {
+async function sendPushToUser(targetUserId, title, message){
+  if(!targetUserId) return;
+  try{
+    const payload = {
+      app_id: ONESIGNAL_APP_ID,
+      target_channel: "push",
+      include_aliases: { external_id: [String(targetUserId)] },
+      headings: { en: String(title || "Сімейний Трекер") },
+      contents: { en: String(message || "") },
+      url: "https://github.io/family-tasks/"
+    };
+    const res = await fetch(ONESIGNAL_PUSH_URL, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ targetUserId, title, message })
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": "Key " + ONESIGNAL_REST_API_KEY
+      },
+      body: JSON.stringify(payload)
     });
-  } catch (e) {
-    console.warn("sendPushToUser error", e);
-  }
+    if(!res.ok){
+      const txt = await res.text().catch(()=> "");
+      console.warn("OneSignal push failed", res.status, txt);
+    }
+  }catch(e){ console.warn("sendPushToUser error", e); }
 }
 
 function oneSignalLogin(userId){
@@ -1077,7 +1150,8 @@ function systemNotify(title, body){
 }
 
 function notifyUser(emoji, title, text){ showFloatNotif(emoji, title, text); systemNotify(title, text); }
-  function startListeners(){
+
+function startListeners(){
   const usersUnsub = onSnapshot(collection(db,"users"), snap=>{
     const incoming = {};
     snap.forEach(d=>{ incoming[d.id]=d.data(); });
@@ -1107,7 +1181,6 @@ function notifyUser(emoji, title, text){ showFloatNotif(emoji, title, text); sys
     S.loaded.tasks = true;
     afterData();
   }, err=>{ console.error("tasks",err); });
-
 
   const eventsUnsub = onSnapshot(query(collection(db,"events"), orderBy("ts","desc"), limit(50)), snap=>{
     const arr=[]; snap.forEach(d=> arr.push({id:d.id, ...d.data()}));
@@ -1171,6 +1244,17 @@ function detectNewTasks(arr){
       }
     }
   });
+  const auctionKey = "auctionCount:" + arr.filter(t=>t.isAuction && t.status === "auction").length;
+  if(!S.seenNotifIds.has(auctionKey)){
+    const auctions = arr.filter(t=>t.isAuction && t.status === "auction");
+    if(auctions.length > 0 && S.loaded.tasks){
+      const newest = auctions[0];
+      if(newest && newest.createdAt && (nowMs() - newest.createdAt) < 60*1000){
+        notifyUser("🔥","Нове завдання на аукціоні!", newest.title + ` · +${newest.points} балів · хто перший?`);
+      }
+    }
+    S.seenNotifIds.add(auctionKey); saveSeenIds();
+  }
 }
 
 function detectNewMessages(arr){
@@ -1688,16 +1772,27 @@ function renderAdmin(root){
     <div class="field"><label>Опис (необов'язково)</label><textarea id="ntDesc" placeholder="Що саме потрібно зробити?" maxlength="300"></textarea></div>
     <div class="split-row">
       <div class="field"><label>Бали</label><input id="ntPoints" type="number" min="1" max="1000" value="10"/></div>
-      <div class="field"><label>Виконавець</label><select id="ntAssignee"></select></div>
+      <div class="field"><label>Виконавець</label><select id="ntAssignee"><option value="auction">🔥 Аукціон (хто перший)</option></select></div>
     </div>
+    <div class="field"><label>Дедлайн (необов'язково)</label><input id="ntDeadline" type="datetime-local" /></div>
     <button class="btn primary block" id="ntCreate">➕ Створити завдання</button>
   `;
   wrap.appendChild(form);
-  form.querySelector("#ntAssignee").innerHTML = SISTER_IDS.map(id=>`<option value="${id}">${esc(S.users[id]?.name||id)}</option>`).join("");
+  const assigneeSel = form.querySelector("#ntAssignee");
+  SISTER_IDS.forEach(id=>{
+    const opt = document.createElement("option");
+    opt.value = id; opt.textContent = S.users[id]?.name || id;
+    assigneeSel.appendChild(opt);
+  });
   form.querySelector("#ntCreate").addEventListener("click", createTask);
 
+  wrap.appendChild(el("div","section-title","🔥 Аукціон (очікують)"));
+  const auctions = S.tasks.filter(t=> t.isAuction && t.status === "auction");
+  if(auctions.length === 0) wrap.appendChild(el("div","empty","Немає активних аукціонів"));
+  else auctions.forEach(t=> wrap.appendChild(adminAuctionCard(t)));
+
   wrap.appendChild(el("div","section-title","Активні завдання"));
-  const active = S.tasks.filter(t=> t.status==="active" || t.status==="rework");
+  const active = S.tasks.filter(t=> (t.status==="active" || t.status==="rework") && !t.isAuction);
   if(active.length===0) wrap.appendChild(el("div","empty","Поки немає активних завдань"));
   else active.forEach(t=> wrap.appendChild(adminTaskCard(t)));
 
@@ -1711,6 +1806,30 @@ function renderAdmin(root){
   roundBtn.addEventListener("click", startNewRound);
   wrap.appendChild(roundBtn);
   root.appendChild(wrap);
+}
+
+function adminAuctionCard(t){
+  const card = el("div","auction-card" + (t.deadline && t.deadline < nowMs() ? " overdue" : ""));
+  const dl = deadlineInfo(t.deadline);
+  card.innerHTML = `
+    <div class="task-top">
+      <div style="flex:1; min-width:0;">
+        <div class="task-title">${esc(t.title)}</div>
+        ${t.desc?`<div class="task-desc">${esc(t.desc)}</div>`:""}
+        <span class="status-pill auction">🔥 Чекає виконавця</span>
+        ${dl ? `<span class="deadline-chip ${dl.cls}">⏰ ${fmtDateTime(t.deadline)} · ${dl.label}</span>` : ""}
+      </div>
+      <div class="task-points">+${t.points}</div>
+    </div>
+    <div class="task-actions">
+      <button class="btn bad small" data-action="delete">🗑 Скасувати</button>
+    </div>
+  `;
+  card.querySelector("[data-action='delete']").addEventListener("click", async ()=>{
+    try{ await deleteDoc(doc(db,"tasks",t.id)); await addEvent(`Мама скасувала аукціон "${esc(t.title)}"`, "🗑"); toast("Аукціон скасовано"); }
+    catch(e){ console.error(e); toast("Помилка"); }
+  });
+  return card;
 }
 
 async function issueFine(){
@@ -1729,9 +1848,16 @@ async function issueFine(){
   }catch(e){ console.error(e); toast("Помилка виписування штрафу"); }
 }
 
+function deadlineChipHtml(t){
+  const dl = deadlineInfo(t.deadline);
+  if(!dl) return "";
+  return `<span class="deadline-chip ${dl.cls}">⏰ ${fmtDateTime(t.deadline)} · ${dl.label}</span>`;
+}
+
 function adminTaskCard(t){
   const assignee = S.users[t.assignee] || {};
-  const card = el("div","task"+(t.status==="rework"?" rework":""));
+  const dl = deadlineInfo(t.deadline);
+  const card = el("div","task"+(t.status==="rework"?" rework":"")+(dl && dl.isOverdue ? " overdue":""));
   card.innerHTML = `
     <div class="task-top">
       <div style="flex:1; min-width:0;">
@@ -1739,6 +1865,7 @@ function adminTaskCard(t){
         ${t.desc?`<div class="task-desc">${esc(t.desc)}</div>`:""}
         <span class="who-badge"><span class="dot"></span>${esc(assignee.name||t.assignee)}</span>
         ${t.status==="rework"?'<span class="status-pill pending" style="margin-left:6px;">Переробка</span>':''}
+        ${deadlineChipHtml(t)}
       </div>
       <div class="task-points">+${t.points}</div>
     </div>
@@ -1764,6 +1891,7 @@ function adminTaskCard(t){
 
 function adminPendingCard(t){
   const assignee = S.users[t.assignee] || {};
+  const dl = deadlineInfo(t.deadline);
   const card = el("div","task");
   card.innerHTML = `
     <div class="task-top">
@@ -1772,6 +1900,7 @@ function adminPendingCard(t){
         ${t.desc?`<div class="task-desc">${esc(t.desc)}</div>`:""}
         <span class="who-badge"><span class="dot"></span>${esc(assignee.name||t.assignee)}</span>
         <span class="status-pill pending">На перевірці</span>
+        ${dl && dl.isOverdue ? `<span class="deadline-chip overdue">⏰ Прострочено (${fmtDateTime(t.deadline)})</span>` : ""}
       </div>
       <div class="task-points">+${t.points}</div>
     </div>
@@ -1827,24 +1956,40 @@ async function createTask(){
   const title = ($("#ntTitle")?.value || "").trim();
   const desc = ($("#ntDesc")?.value || "").trim();
   const points = parseInt($("#ntPoints")?.value, 10) || 10;
-  const assignee = $("#ntAssignee")?.value;
+  const assigneeRaw = $("#ntAssignee")?.value;
+  const deadlineRaw = ($("#ntDeadline")?.value || "").trim();
   if(!title){ toast("Введи назву завдання"); return; }
-  if(!assignee){ toast("Обери виконавця"); return; }
+  if(!assigneeRaw){ toast("Обери виконавця"); return; }
+  const deadlineTs = deadlineRaw ? new Date(deadlineRaw).getTime() : 0;
+  const isAuction = assigneeRaw === "auction";
   try{
-    await addDoc(collection(db,"tasks"), {
-      title, desc, points, assignee, status: "active", rework: false, createdAt: nowMs(), createdBy: S.currentId
-    });
-    await addEvent(`Мама створила завдання "${esc(title)}" для ${esc(S.users[assignee]?.name||assignee)} (+${points} балів)`, "📝");
-    toast("Завдання створено ✅");
+    const docData = {
+      title, desc, points, status: isAuction ? "auction" : "active",
+      rework: false, createdAt: nowMs(), createdBy: S.currentId,
+      isAuction, deadline: deadlineTs || null
+    };
+    if(!isAuction) docData.assignee = assigneeRaw;
+    await addDoc(collection(db,"tasks"), docData);
+    if(isAuction){
+      await addEvent(`🔥 Мама виставила завдання "${esc(title)}" на аукціон (+${points} балів${deadlineTs?`, дедлайн ${fmtDateTime(deadlineTs)}`:""})`, "🔥");
+      toast("Аукціон створено! Хто перший — того й завдання 🔥");
+      for(const sid of SISTER_IDS){
+        sendPushToUser(sid, "🔥 Нове завдання на аукціоні!", `${title} (+${points} балів) — хто перший?`);
+      }
+    }else{
+      await addEvent(`Мама створила завдання "${esc(title)}" для ${esc(S.users[assigneeRaw]?.name||assigneeRaw)} (+${points} балів${deadlineTs?`, дедлайн ${fmtDateTime(deadlineTs)}`:""})`, "📝");
+      toast("Завдання створено ✅");
+      await sendPushToUser(assigneeRaw, "Нове завдання від Мами! 📝", title + " (+" + points + " балів)");
+    }
     $("#ntTitle").value = ""; $("#ntDesc").value = ""; $("#ntPoints").value = 10;
-    await sendPushToUser(assignee, "Нове завдання від Мами! 📝", title + " (+" + points + " балів)");
+    const dlEl = $("#ntDeadline"); if(dlEl) dlEl.value = "";
   }catch(e){ console.error(e); toast("Помилка створення завдання"); }
 }
 
 async function startNewRound(){
   if(!confirm("Почати новий раунд? Усі активні та перевірені завдання буде видалено, а бали перенесено в історію.")) return;
   try{
-    const activeTasks = S.tasks.filter(t => t.status==="active" || t.status==="pending" || t.status==="rework");
+    const activeTasks = S.tasks.filter(t => t.status==="active" || t.status==="pending" || t.status==="rework" || t.status==="auction");
     for(const t of activeTasks) await deleteDoc(doc(db,"tasks",t.id));
     await addEvent(`Мама почала новий раунд. Видалено ${activeTasks.length} завдань.`, "🔄");
     toast("Новий раунд розпочато!");
@@ -1864,6 +2009,12 @@ function renderMyTasks(root){
   wrap.appendChild(renderRemindFab());
   wrap.appendChild(renderStatusBar());
   wrap.appendChild(renderMyMoodPicker());
+
+  const auctions = S.tasks.filter(t => t.isAuction && t.status === "auction");
+  if(auctions.length){
+    wrap.appendChild(el("div","section-title","🔥 Аукціон — хто перший, того й завдання"));
+    auctions.forEach(t=> wrap.appendChild(auctionCard(t)));
+  }
 
   wrap.appendChild(el("div","section-title","Мої завдання"));
   const mine = S.tasks.filter(t => t.assignee === S.currentId && (t.status==="active" || t.status==="rework"));
@@ -1887,14 +2038,64 @@ function renderMyTasks(root){
   root.appendChild(wrap);
 }
 
+function auctionCard(t){
+  const dl = deadlineInfo(t.deadline);
+  const card = el("div","auction-card" + (dl && dl.isOverdue ? " overdue" : ""));
+  card.innerHTML = `
+    <div class="task-top">
+      <div style="flex:1; min-width:0;">
+        <div class="task-title">${esc(t.title)}</div>
+        ${t.desc?`<div class="task-desc">${esc(t.desc)}</div>`:""}
+        ${dl ? `<span class="deadline-chip ${dl.cls}">⏰ ${fmtDateTime(t.deadline)} · ${dl.label}</span>` : ""}
+      </div>
+      <div class="task-points">+${t.points}</div>
+    </div>
+    <div class="task-actions">
+      <button class="btn primary block" data-action="take">🔥 Забрати собі</button>
+    </div>
+  `;
+  card.querySelector("[data-action='take']").addEventListener("click", ()=> takeAuctionTask(t));
+  return card;
+}
+
+async function takeAuctionTask(t){
+  if(!S.currentId || !SISTER_IDS.includes(S.currentId)) return;
+  if(t.status !== "auction"){ toast("Це завдання вже хтось забрав"); return; }
+  if(!confirm(`Забрати завдання "${t.title}"? +${t.points} балів`)) return;
+  try{
+    const ref = doc(db,"tasks",t.id);
+    const snap = await getDoc(ref);
+    if(!snap.exists()){ toast("Завдання вже недоступне"); return; }
+    const data = snap.data();
+    if(data.status !== "auction"){ toast("Це завдання вже хтось забрав 😔"); return; }
+    await updateDoc(ref, {
+      status: "active",
+      isAuction: false,
+      assignee: S.currentId,
+      takenAt: nowMs(),
+      takenBy: S.currentId
+    });
+    const me = S.users[S.currentId]?.name || "Сестра";
+    await addEvent(`🔥 ${esc(me)} забрала завдання з аукціону "${esc(t.title)}" (+${t.points} балів)`, "🔥");
+    toast(`Ти забрала завдання! +${t.points} балів 💪`);
+    sfxCoin();
+    launchConfetti();
+    const otherId = SISTER_IDS.find(id => id !== S.currentId);
+    if(otherId) sendPushToUser(otherId, "Аукціон завершено", `${me} забрала "${t.title}" 😔`);
+    sendPushToUser("mama", "Аукціон завершено 🔥", `${me} забрала "${t.title}"`);
+  }catch(e){ console.error(e); toast("Помилка. Можливо, хтось вже забрав."); }
+}
+
 function sisterTaskCard(t){
-  const card = el("div","task"+(t.status==="rework"?" rework":""));
+  const dl = deadlineInfo(t.deadline);
+  const card = el("div","task"+(t.status==="rework"?" rework":"")+(dl && dl.isOverdue ? " overdue":""));
   card.innerHTML = `
     <div class="task-top">
       <div style="flex:1; min-width:0;">
         <div class="task-title">${esc(t.title)}</div>
         ${t.desc?`<div class="task-desc">${esc(t.desc)}</div>`:""}
         ${t.status==="rework"?'<span class="status-pill pending">Переробка</span>':''}
+        ${deadlineChipHtml(t)}
       </div>
       <div class="task-points">+${t.points}</div>
     </div>
@@ -1918,12 +2119,14 @@ function sisterTaskCard(t){
 }
 
 function sisterPendingCard(t){
+  const dl = deadlineInfo(t.deadline);
   const card = el("div","task");
   card.innerHTML = `
     <div class="task-top">
       <div style="flex:1;">
         <div class="task-title">${esc(t.title)}</div>
         <span class="status-pill pending">На перевірці</span>
+        ${deadlineChipHtml(t)}
       </div>
       <div class="task-points">+${t.points}</div>
     </div>
@@ -1940,13 +2143,15 @@ function renderSisterTasks(root){
   const otherTasks = S.tasks.filter(t => t.assignee === otherId && (t.status==="active" || t.status==="pending" || t.status==="rework"));
   if(otherTasks.length===0) wrap.appendChild(el("div","empty", `У ${otherName} немає активних завдань`));
   else otherTasks.forEach(t=>{
-    const card = el("div","task");
+    const dl = deadlineInfo(t.deadline);
+    const card = el("div","task"+(dl && dl.isOverdue ? " overdue":""));
     card.innerHTML = `
       <div class="task-top">
         <div style="flex:1;">
           <div class="task-title">${esc(t.title)}</div>
           ${t.desc?`<div class="task-desc">${esc(t.desc)}</div>`:""}
           <span class="status-pill ${t.status==="pending"?"pending":""}">${t.status==="pending"?"На перевірці":t.status==="rework"?"Переробка":"Активне"}</span>
+          ${deadlineChipHtml(t)}
         </div>
         <div class="task-points">+${t.points}</div>
       </div>
