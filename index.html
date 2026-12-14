@@ -273,6 +273,7 @@
   .status-pill.done{background:rgba(46,230,166,.15); color:var(--good);}
   .status-pill.auction{background:rgba(255,107,203,.18); color:var(--accent2);}
   .status-pill.overdue{background:rgba(255,93,115,.18); color:var(--bad);}
+  .status-pill.routine{background:rgba(109,94,252,.18); color:var(--accent);}
 
   .bottomnav{
     position:fixed; left:0; right:0; bottom:0; z-index:50;
@@ -642,9 +643,9 @@
     border-radius:8px;flex-shrink:0;
   }
 
-  .subtabs{display:flex; gap:8px; margin-bottom:12px;}
+  .subtabs{display:flex; gap:8px; margin-bottom:12px; flex-wrap:wrap;}
   .subtab{
-    flex:1; background:var(--card2); color:var(--muted);
+    flex:1; min-width:80px; background:var(--card2); color:var(--muted);
     border:1px solid var(--border); border-radius:14px;
     padding:10px 8px; font-size:12px; font-weight:800; text-align:center;
     transition:background .2s,color .2s,border-color .2s;
@@ -698,6 +699,49 @@
   .deadline-chip.overdue{background:rgba(255,93,115,.18); color:var(--bad);}
 
   .task.overdue, .task .deadline-chip.overdue ~ *{border-color:var(--bad);}
+
+  .routine-card{
+    background:var(--card); border-radius:var(--radius); padding:14px 16px;
+    margin-bottom:10px; border:1px solid var(--border);
+    position:relative; overflow:hidden;
+    transition:transform .15s ease, border-color .2s;
+    animation:cardIn .3s ease;
+  }
+  .routine-card.done{border-color:var(--good); background:var(--card2);}
+  .routine-card.missed{border-color:var(--bad); box-shadow:0 0 0 1px rgba(255,93,115,.4);}
+  .routine-card.pending{border-color:var(--mid);}
+  .routine-head{display:flex; align-items:center; gap:12px;}
+  .routine-emoji{font-size:28px; flex-shrink:0;}
+  .routine-info{flex:1; min-width:0;}
+  .routine-title{font-weight:800; font-size:15px; margin:0 0 3px;}
+  .routine-sub{font-size:12px; color:var(--muted);}
+  .routine-days{display:flex; gap:3px; margin-top:6px; flex-wrap:wrap;}
+  .routine-day{
+    font-size:10px; font-weight:800; padding:2px 6px; border-radius:6px;
+    background:var(--card2); color:var(--muted);
+  }
+  .routine-day.on{background:rgba(109,94,252,.25); color:var(--accent);}
+  .routine-status{font-size:12px; font-weight:800; margin-top:6px; display:inline-block;}
+  .routine-status.done{color:var(--good);}
+  .routine-status.pending{color:var(--mid);}
+  .routine-status.missed{color:var(--bad);}
+
+  .routine-days-picker{display:flex; gap:6px; flex-wrap:wrap; margin-top:8px;}
+  .day-pill{
+    flex:1; min-width:42px; padding:10px 4px; border-radius:12px;
+    background:var(--card2); border:2px solid var(--border);
+    color:var(--text); font-size:12px; font-weight:800; text-align:center;
+    transition:transform .1s, border-color .2s, background .2s;
+  }
+  .day-pill:active{transform:scale(.94);}
+  .day-pill.on{background:linear-gradient(135deg,var(--accent),var(--accent2)); color:#fff; border-color:transparent;}
+
+  .routine-badge{
+    display:inline-block; font-size:10px; font-weight:800;
+    background:rgba(109,94,252,.2); color:var(--accent);
+    padding:2px 7px; border-radius:6px; margin-left:6px;
+    text-transform:uppercase; letter-spacing:.5px;
+  }
 </style>
 </head>
 
@@ -762,7 +806,7 @@
 </div>
 
 <script>
-const APP_VERSION = "5.1";
+const APP_VERSION = "5.3";
 (function checkVersion(){
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.getRegistrations().then(regs => {
@@ -861,16 +905,29 @@ const QUICK_PHRASES = [
 
 const STREAK_TARGET = 5;
 
+const DAYS = [
+  { id: 0, short: "Нд", full: "Неділя" },
+  { id: 1, short: "Пн", full: "Понеділок" },
+  { id: 2, short: "Вт", full: "Вівторок" },
+  { id: 3, short: "Ср", full: "Середа" },
+  { id: 4, short: "Чт", full: "Четвер" },
+  { id: 5, short: "Пт", full: "П'ятниця" },
+  { id: 6, short: "Сб", full: "Субота" }
+];
+
+const ROUTINE_EMOJIS = ["🪥","👕","🛏️","💇‍♀️","🧼","🚿","🧹","🍽️","📚","🐕","🌱","💧","🎒","🧦","🥛"];
+
 const ONESIGNAL_REST_API_KEY = "os_v2_app_mn6hik2wcfcu3dr6anjpubi4pexynwx7cmauthej7u3llwldbpz6b7c2ysifpuah3soabzfjcnx7qdgsedzm734jodzqiowvjlczdvq";
 const ONESIGNAL_APP_ID = "637c742b-5611-454d-8e3e-0352fa051c79";
 const ONESIGNAL_PUSH_URL = "https://api.onesignal.com/notifications";
 
 const S = {
   users: {}, tasks: [], events: [], stats: {}, prizes: [], purchases: [],
-  messages: [], wheelSectors: [], statuses: {}, sharedGoals: [],
+  messages: [], wheelSectors: [], statuses: {}, sharedGoals: [], routines: [], routineLogs: {},
   currentId: null, tab: "mine", adminSubtab: "tasks",
   loaded: { users:false, tasks:false, events:false, stats:false, prizes:false,
-    purchases:false, messages:false, wheelSectors:false, statuses:false, sharedGoals:false },
+    purchases:false, messages:false, wheelSectors:false, statuses:false, sharedGoals:false,
+    routines:false, routineLogs:false },
   unsubs: [], soundOn: true,
   notifPerm: (typeof Notification !== "undefined") ? Notification.permission : "denied",
   seenNotifIds: new Set(),
@@ -923,6 +980,21 @@ function fmtDateTime(ts){
   return `${dd}.${mm} ${hh}:${mi}`;
 }
 
+function fmtTimeHM(ts){
+  if(!ts) return "";
+  const d = new Date(ts);
+  return String(d.getHours()).padStart(2,"0") + ":" + String(d.getMinutes()).padStart(2,"0");
+}
+
+function todayKey(){
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+}
+
+function todayDow(){
+  return new Date().getDay();
+}
+
 function deadlineInfo(ts){
   if(!ts) return null;
   const diff = ts - nowMs();
@@ -939,6 +1011,28 @@ function deadlineInfo(ts){
   else if(diff < 3600000*2) cls = "soon";
   else cls = "ok";
   return { ts, diff, label, cls, isOverdue: diff < 0, isSoon: diff >= 0 && diff < 3600000*2 };
+}
+
+function routineTodayDeadline(r){
+  if(!r || !r.deadlineTime) return 0;
+  const [hh, mm] = r.deadlineTime.split(":").map(Number);
+  const now = new Date();
+  const d = new Date(now.getFullYear(), now.getMonth(), now.getDate(), hh || 0, mm || 0, 0, 0);
+  return d.getTime();
+}
+
+function routineLogId(routineId, dateKey){
+  return routineId + "_" + dateKey;
+}
+
+function routineIsToday(r){
+  if(!r || !Array.isArray(r.days) || !r.days.length) return false;
+  return r.days.includes(todayDow());
+}
+
+function routineLog(routineId, dateKey){
+  const id = routineLogId(routineId, dateKey);
+  return S.routineLogs[id] || null;
 }
 
 function defaultUser(p){
@@ -1182,6 +1276,21 @@ function startListeners(){
     afterData();
   }, err=>{ console.error("tasks",err); });
 
+  const routinesUnsub = onSnapshot(collection(db,"routines"), snap=>{
+    const arr=[]; snap.forEach(d=> arr.push({id:d.id, ...d.data()}));
+    arr.sort((a,b)=> (a.createdAt||0)-(b.createdAt||0));
+    S.routines = arr;
+    S.loaded.routines = true;
+    afterData();
+  }, err=>{ console.error("routines",err); });
+
+  const routineLogsUnsub = onSnapshot(collection(db,"routineLogs"), snap=>{
+    const inc={}; snap.forEach(d=> inc[d.id]=d.data());
+    S.routineLogs = inc;
+    S.loaded.routineLogs = true;
+    afterData();
+  }, err=>{ console.error("routineLogs",err); });
+
   const eventsUnsub = onSnapshot(query(collection(db,"events"), orderBy("ts","desc"), limit(50)), snap=>{
     const arr=[]; snap.forEach(d=> arr.push({id:d.id, ...d.data()}));
     S.events = arr; S.loaded.events = true; afterData();
@@ -1224,13 +1333,13 @@ function startListeners(){
     S.sharedGoals = arr; S.loaded.sharedGoals = true; afterData();
   }, err=>{ console.error("sharedGoals",err); });
 
-  S.unsubs = [usersUnsub,tasksUnsub,eventsUnsub,statsUnsub,prizesUnsub,purchasesUnsub,messagesUnsub,wheelUnsub,statusesUnsub,sharedGoalsUnsub];
+  S.unsubs = [usersUnsub,tasksUnsub,routinesUnsub,routineLogsUnsub,eventsUnsub,statsUnsub,prizesUnsub,purchasesUnsub,messagesUnsub,wheelUnsub,statusesUnsub,sharedGoalsUnsub];
 }
 
 function stopListeners(){
   S.unsubs.forEach(u=>{ try{u();}catch(e){} });
   S.unsubs = [];
-  S.loaded = { users:false, tasks:false, events:false, stats:false, prizes:false, purchases:false, messages:false, wheelSectors:false, statuses:false, sharedGoals:false };
+  S.loaded = { users:false, tasks:false, events:false, stats:false, prizes:false, purchases:false, messages:false, wheelSectors:false, statuses:false, sharedGoals:false, routines:false, routineLogs:false };
 }
 
 function detectNewTasks(arr){
@@ -1737,6 +1846,7 @@ function renderAdmin(root){
   const subtabs = el("div","subtabs");
   [
     {id:"tasks", label:"📝 Завдання"},
+    {id:"routines", label:"📅 Щоденні"},
     {id:"wheel", label:"🎡 Колесо"},
     {id:"shop", label:"🎁 Призи"}
   ].forEach(t=>{
@@ -1746,6 +1856,7 @@ function renderAdmin(root){
   });
   wrap.appendChild(subtabs);
 
+  if(S.adminSubtab === "routines"){ wrap.appendChild(renderAdminRoutines()); root.appendChild(wrap); return; }
   if(S.adminSubtab === "wheel"){ wrap.appendChild(renderWheelAdminSettings()); root.appendChild(wrap); return; }
   if(S.adminSubtab === "shop"){ wrap.appendChild(renderShopAdminFormAndList()); root.appendChild(wrap); return; }
 
@@ -1806,6 +1917,181 @@ function renderAdmin(root){
   roundBtn.addEventListener("click", startNewRound);
   wrap.appendChild(roundBtn);
   root.appendChild(wrap);
+}
+
+function renderAdminRoutines(){
+  const wrap = el("div","");
+
+  wrap.appendChild(el("div","section-title","📅 Щоденні завдання (рутини)"));
+  const infoCard = el("div","card");
+  infoCard.innerHTML = `<div style="font-size:13px;line-height:1.5;color:var(--muted);">Створи шаблон рутини — і вона <b style="color:var(--text);">автоматично з'являтиметься щодня</b> у сестер у вибрані дні тижня. Після дедлайну якщо не виконано — ти зможеш оштрафувати або скасувати.</div>`;
+  wrap.appendChild(infoCard);
+
+  const form = el("div","card");
+  form.innerHTML = `
+    <div class="field"><label>Назва рутини</label><input id="rtTitle" type="text" placeholder="Наприклад: Почистити зуби" maxlength="60"/></div>
+    <div class="field"><label>Опис (необов'язково)</label><input id="rtDesc" type="text" placeholder="Деталі" maxlength="120"/></div>
+    <div class="split-row">
+      <div class="field"><label>Емодзі</label><input id="rtEmoji" type="text" value="🪥" maxlength="4"/></div>
+      <div class="field"><label>Дедлайн (час)</label><input id="rtTime" type="time" value="10:00"/></div>
+    </div>
+    <div class="split-row">
+      <div class="field"><label>Бали за виконання</label><input id="rtPoints" type="number" min="1" max="100" value="5"/></div>
+      <div class="field"><label>Штраф за пропуск</label><input id="rtPenalty" type="number" min="0" max="100" value="5"/></div>
+    </div>
+    <div class="field"><label>Дні тижня</label><div class="routine-days-picker" id="rtDaysPicker"></div></div>
+    <button class="btn primary block" id="rtCreate">➕ Створити рутину</button>
+  `;
+  wrap.appendChild(form);
+  const daysPicker = form.querySelector("#rtDaysPicker");
+  const selectedDays = new Set([1,2,3,4,5]);
+  DAYS.forEach(d=>{
+    const b = el("button","day-pill"+(selectedDays.has(d.id)?" on":""), d.short);
+    b.type = "button";
+    b.dataset.day = d.id;
+    b.addEventListener("click", ()=>{
+      if(selectedDays.has(d.id)) selectedDays.delete(d.id);
+      else selectedDays.add(d.id);
+      b.classList.toggle("on", selectedDays.has(d.id));
+    });
+    daysPicker.appendChild(b);
+  });
+  form.querySelector("#rtCreate").addEventListener("click", async ()=>{
+    const title = (form.querySelector("#rtTitle").value || "").trim();
+    const desc = (form.querySelector("#rtDesc").value || "").trim();
+    const emoji = (form.querySelector("#rtEmoji").value || "🪥").trim();
+    const deadlineTime = (form.querySelector("#rtTime").value || "10:00").trim();
+    const points = parseInt(form.querySelector("#rtPoints").value, 10) || 5;
+    const penalty = parseInt(form.querySelector("#rtPenalty").value, 10) || 0;
+    if(!title){ toast("Введи назву рутини"); return; }
+    if(selectedDays.size === 0){ toast("Обери хоча б один день"); return; }
+    try{
+      await addDoc(collection(db,"routines"), {
+        title, desc, emoji, deadlineTime, points, penalty,
+        days: [...selectedDays].sort(),
+        active: true, createdAt: nowMs(), createdBy: S.currentId
+      });
+      await addEvent(`📅 Мама додала щоденну рутину "${esc(title)}" (до ${deadlineTime})`, "📅");
+      toast("Рутину створено ✅");
+      form.querySelector("#rtTitle").value = "";
+      form.querySelector("#rtDesc").value = "";
+    }catch(e){ console.error(e); toast("Помилка"); }
+  });
+
+  wrap.appendChild(el("div","section-title","Активні рутини"));
+  const active = S.routines.filter(r=> r.active !== false);
+  if(active.length === 0){
+    wrap.appendChild(el("div","empty","Ще немає рутин. Створи першу 👆"));
+  }else{
+    active.forEach(r=> wrap.appendChild(adminRoutineCard(r)));
+  }
+
+  wrap.appendChild(el("div","section-title","⏰ Прострочені рутини сьогодні"));
+  const overdue = active.filter(r=> routineIsToday(r) && routineTodayDeadline(r) < nowMs() && !(routineLog(r.id, todayKey()) && routineLog(r.id, todayKey()).status === "done"));
+  if(overdue.length === 0){
+    wrap.appendChild(el("div","empty","Немає прострочених рутин 🎉"));
+  }else{
+    overdue.forEach(r=> wrap.appendChild(overdueRoutineCard(r)));
+  }
+
+  return wrap;
+}
+
+function adminRoutineCard(r){
+  const card = el("div","routine-card");
+  const daysHtml = DAYS.map(d=>`<span class="routine-day ${(r.days||[]).includes(d.id) ? "on" : ""}">${d.short}</span>`).join("");
+  card.innerHTML = `
+    <div class="routine-head">
+      <div class="routine-emoji">${r.emoji || "🪥"}</div>
+      <div class="routine-info">
+        <div class="routine-title">${esc(r.title)}</div>
+        <div class="routine-sub">⏰ до ${esc(r.deadlineTime || "10:00")} · +${r.points || 0} балів · штраф -${r.penalty || 0}</div>
+        <div class="routine-days">${daysHtml}</div>
+      </div>
+    </div>
+    <div class="task-actions" style="margin-top:10px;">
+      <button class="btn bad small" data-action="delete">🗑 Видалити</button>
+    </div>
+  `;
+  card.querySelector("[data-action='delete']").addEventListener("click", async ()=>{
+    if(!confirm(`Видалити рутину "${r.title}"?`)) return;
+    try{ await deleteDoc(doc(db,"routines",r.id)); await addEvent(`Мама видалила рутину "${esc(r.title)}"`, "🗑"); toast("Рутину видалено"); }
+    catch(e){ console.error(e); toast("Помилка"); }
+  });
+  return card;
+}
+
+function overdueRoutineCard(r){
+  const card = el("div","routine-card missed");
+  const today = todayKey();
+  const log = routineLog(r.id, today);
+  const deadlineTs = routineTodayDeadline(r);
+  const dl = deadlineInfo(deadlineTs);
+  card.innerHTML = `
+    <div class="routine-head">
+      <div class="routine-emoji">${r.emoji || "🪥"}</div>
+      <div class="routine-info">
+        <div class="routine-title">${esc(r.title)} <span class="routine-badge">прострочено</span></div>
+        <div class="routine-sub">⏰ до ${esc(r.deadlineTime || "10:00")} · ${dl ? dl.label : ""}</div>
+        ${log && log.status === "penalty" ? `<div class="routine-status missed">⚠️ Штраф вже виписано</div>` : ""}
+        ${log && log.status === "excused" ? `<div class="routine-status done">✅ Скасовано</div>` : ""}
+      </div>
+    </div>
+    ${(!log || (log.status !== "penalty" && log.status !== "excused")) ? `
+    <div class="task-actions" style="margin-top:10px;">
+      <button class="btn bad small" data-action="penalty">⚠️ Оштрафувати (-${r.penalty || 0})</button>
+      <button class="btn good small" data-action="excuse">✅ Скасувати</button>
+    </div>` : ""}
+  `;
+  const pBtn = card.querySelector("[data-action='penalty']");
+  const eBtn = card.querySelector("[data-action='excuse']");
+  if(pBtn) pBtn.addEventListener("click", ()=> applyRoutinePenalty(r));
+  if(eBtn) eBtn.addEventListener("click", ()=> excuseRoutine(r));
+  return card;
+}
+
+async function applyRoutinePenalty(r){
+  const today = todayKey();
+  const penalty = Number(r.penalty) || 0;
+  if(penalty <= 0){ toast("Штраф не вказано"); return; }
+  if(!confirm(`Оштрафувати на ${penalty} балів тих, хто НЕ виконав "${r.title}"?`)) return;
+  try{
+    const log = routineLog(r.id, today);
+    const doneBy = log && log.status === "done" ? log.by : null;
+    const toPenalize = SISTER_IDS.filter(sid => sid !== doneBy);
+    if(toPenalize.length === 0){
+      toast("Обидві сестри виконали — нікого штрафувати");
+      return;
+    }
+    for(const sid of toPenalize){
+      await bumpStat(sid, { points: -penalty });
+    }
+    const logId = routineLogId(r.id, today);
+    await setDoc(doc(db,"routineLogs",logId), {
+      routineId: r.id, dateKey: today, status: "penalty",
+      penalty, by: S.currentId, ts: nowMs(),
+      penalized: toPenalize
+    }, { merge: true });
+    sfxAlarm();
+    const names = toPenalize.map(id => S.users[id]?.name || id).join(", ");
+    await addEvent(`⚠️ Мама оштрафувала (${names}) на ${penalty} балів за рутину "${esc(r.title)}"`, "⚠️");
+    toast(`Штраф -${penalty} балів: ${names}`);
+    for(const sid of toPenalize){
+      sendPushToUser(sid, "⚠️ Штраф за рутину", `${r.title}: -${penalty} балів`);
+    }
+  }catch(e){ console.error(e); toast("Помилка"); }
+}
+async function excuseRoutine(r){
+  const today = todayKey();
+  try{
+    const logId = routineLogId(r.id, today);
+    await setDoc(doc(db,"routineLogs",logId), {
+      routineId: r.id, dateKey: today, status: "excused",
+      by: S.currentId, ts: nowMs()
+    }, { merge: true });
+    await addEvent(`✅ Мама скасувала штраф за рутину "${esc(r.title)}"`, "✅");
+    toast("Скасовано без штрафу");
+  }catch(e){ console.error(e); toast("Помилка"); }
 }
 
 function adminAuctionCard(t){
@@ -2016,6 +2302,12 @@ function renderMyTasks(root){
     auctions.forEach(t=> wrap.appendChild(auctionCard(t)));
   }
 
+  const routinesToday = S.routines.filter(r=> r.active !== false && routineIsToday(r));
+  if(routinesToday.length){
+    wrap.appendChild(el("div","section-title","📅 Щоденні рутини"));
+    routinesToday.forEach(r=> wrap.appendChild(sisterRoutineCard(r)));
+  }
+
   wrap.appendChild(el("div","section-title","Мої завдання"));
   const mine = S.tasks.filter(t => t.assignee === S.currentId && (t.status==="active" || t.status==="rework"));
   if(mine.length===0) wrap.appendChild(el("div","empty","У тебе немає активних завдань. Гарна робота! 🎉"));
@@ -2036,6 +2328,71 @@ function renderMyTasks(root){
     wrap.appendChild(item);
   });
   root.appendChild(wrap);
+}
+
+function sisterRoutineCard(r){
+  const today = todayKey();
+  const log = routineLog(r.id, today);
+  const deadlineTs = routineTodayDeadline(r);
+  const dl = deadlineInfo(deadlineTs);
+  const isDone = log && log.status === "done";
+  const isPenalty = log && log.status === "penalty";
+  const isExcused = log && log.status === "excused";
+  const isOverdue = dl && dl.isOverdue && !isDone && !isPenalty && !isExcused;
+
+  let cls = "routine-card";
+  if(isDone) cls += " done";
+  else if(isPenalty || isOverdue) cls += " missed";
+  else if(dl && dl.isSoon) cls += " pending";
+
+  const card = el("div", cls);
+  let statusHtml = "";
+  if(isDone) statusHtml = `<div class="routine-status done">✅ Виконано</div>`;
+  else if(isPenalty) statusHtml = `<div class="routine-status missed">⚠️ Штраф виписано</div>`;
+  else if(isExcused) statusHtml = `<div class="routine-status done">✅ Скасовано</div>`;
+  else if(isOverdue) statusHtml = `<div class="routine-status missed">⏰ Прострочено — чекає мами</div>`;
+  else if(dl) statusHtml = `<div class="routine-status pending">⏰ ${dl.label}</div>`;
+
+  card.innerHTML = `
+    <div class="routine-head">
+      <div class="routine-emoji">${r.emoji || "🪥"}</div>
+      <div class="routine-info">
+        <div class="routine-title">${esc(r.title)}</div>
+        ${r.desc ? `<div class="routine-sub">${esc(r.desc)}</div>` : ""}
+        <div class="routine-sub">⏰ до ${esc(r.deadlineTime || "10:00")} · +${r.points || 0} балів</div>
+        ${statusHtml}
+      </div>
+    </div>
+    ${(!isDone && !isPenalty && !isExcused) ? `
+    <div class="task-actions" style="margin-top:10px;">
+      <button class="btn primary small" data-action="done">✅ Виконано</button>
+    </div>` : ""}
+  `;
+  const doneBtn = card.querySelector("[data-action='done']");
+  if(doneBtn) doneBtn.addEventListener("click", ()=> completeRoutine(r));
+  return card;
+}
+
+async function completeRoutine(r){
+  if(!S.currentId || !SISTER_IDS.includes(S.currentId)) return;
+  const today = todayKey();
+  const log = routineLog(r.id, today);
+  if(log && log.status === "done"){ toast("Вже виконано"); return; }
+  try{
+    const logId = routineLogId(r.id, today);
+    await setDoc(doc(db,"routineLogs",logId), {
+      routineId: r.id, dateKey: today, status: "done",
+      by: S.currentId, ts: nowMs()
+    }, { merge: true });
+    const pts = Number(r.points) || 0;
+    if(pts > 0) await bumpStat(S.currentId, { points: pts, xp: pts });
+    sfxCoin();
+    launchConfetti();
+    await addEvent(`📅 ${esc(S.users[S.currentId].name)} виконала рутину "${esc(r.title)}" (+${pts} балів)`, "✅");
+    toast(`Рутину виконано! +${pts} балів 🎉`);
+    const me = S.users[S.currentId]?.name || "Сестра";
+    sendPushToUser("mama", "Рутину виконано 📅", `${me}: ${r.title}`);
+  }catch(e){ console.error(e); toast("Помилка"); }
 }
 
 function auctionCard(t){
@@ -2158,6 +2515,29 @@ function renderSisterTasks(root){
     `;
     wrap.appendChild(card);
   });
+
+  const routinesToday = S.routines.filter(r=> r.active !== false && routineIsToday(r));
+  if(routinesToday.length){
+    wrap.appendChild(el("div","section-title",`📅 Щоденні рутини ${otherName}`));
+    routinesToday.forEach(r=>{
+      const log = routineLog(r.id, todayKey());
+      const isDone = log && log.status === "done";
+      const isPenalty = log && log.status === "penalty";
+      const card = el("div","routine-card"+(isDone?" done":"")+(isPenalty?" missed":""));
+      card.innerHTML = `
+        <div class="routine-head">
+          <div class="routine-emoji">${r.emoji || "🪥"}</div>
+          <div class="routine-info">
+            <div class="routine-title">${esc(r.title)}</div>
+            <div class="routine-sub">⏰ до ${esc(r.deadlineTime || "10:00")} · +${r.points || 0} балів</div>
+            ${isDone ? `<div class="routine-status done">✅ Виконано</div>` : (isPenalty ? `<div class="routine-status missed">⚠️ Штраф</div>` : `<div class="routine-status pending">⏳ Очікує</div>`)}
+          </div>
+        </div>
+      `;
+      wrap.appendChild(card);
+    });
+  }
+
   root.appendChild(wrap);
 }
 
